@@ -1,0 +1,23 @@
+[package]
+name = "jogo-zumbis"
+version = "1.0.0"
+edition = "2024"
+
+[lib]
+name = "jogo_zumbis"
+# cdylib gera o .wasm; rlib permite que os testes nativos usem os módulos.
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+
+[profile.release]
+opt-level = 3
+lto = true
+codegen-units = 1
+panic = "abort"
+strip = true
+
+# Os testes rodam milhares de passos; sem otimização demorariam demais.
+# As verificações de estouro e de debug_assert continuam ligadas.
+[profile.test]
+opt-level = 3

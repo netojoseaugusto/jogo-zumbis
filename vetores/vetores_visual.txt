@@ -1,0 +1,14 @@
+# Imagem do visual sombrio: semente 42, web/entradas.bin e web/arte.bin.
+# modo quantidade passos hash_tela
+0 0 0 e5da77f1
+0 0 1 e5da77f1
+0 0 200 53288b47
+0 0 600 405e0610
+0 0 1700 30a9e012
+0 0 3900 e31fd741
+1 1000 0 b6371410
+1 1000 1 81751e2d
+1 1000 60 97806c2c
+1 1000 600 237c279c
+1 1000 3900 85cd9bc9
+1 10000 600 a027fb98

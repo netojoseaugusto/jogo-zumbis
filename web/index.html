@@ -1,0 +1,156 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
+<title>Zumbis</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #0c0c12; color: #fff;
+    font: 16px system-ui, sans-serif; overflow: hidden; touch-action: none;
+    user-select: none; -webkit-user-select: none; }
+  body { display: grid; place-items: center; }
+  #tela { position: relative; width: min(100vw, 100vh * 16 / 9); aspect-ratio: 16 / 9; }
+  canvas { width: 100%; height: 100%; display: block; }
+  #textos { position: absolute; top: 0; left: 0; right: 0; padding: 8px 12px;
+    display: flex; flex-wrap: wrap; gap: 4px 20px; font-variant-numeric: tabular-nums;
+    text-shadow: 0 1px 2px #000; pointer-events: none; }
+  #painel { position: fixed; inset: 0; display: grid; place-content: center;
+    grid-template-columns: minmax(0, 90vw);
+    justify-items: center; gap: 12px; background: #000a; text-align: center; }
+  #painel[hidden] { display: none; }
+  #painel h1 { margin: 0; }
+  #painel p { margin: 0; white-space: pre-line; }
+  #painel pre { margin: 0; text-align: left; font-size: 13px; user-select: text;
+    max-width: 100%; max-height: 65vh; overflow: auto; touch-action: auto;
+    white-space: pre-wrap; overflow-wrap: anywhere;
+    -webkit-user-select: text; }
+  button { font: inherit; padding: 10px 20px; cursor: pointer; }
+</style>
+</head>
+<body>
+<div id="tela">
+  <canvas id="canvas" width="960" height="540"></canvas>
+  <div id="textos"></div>
+  <div id="painel" hidden></div>
+</div>
+<script type="module">
+const LARGURA = 960, ALTURA = 540, PASSO_MS = 1000 / 60;
+const CIMA = 1, BAIXO = 2, ESQUERDA = 4, DIREITA = 8;
+const TECLAS = {
+  KeyW: CIMA, ArrowUp: CIMA, KeyS: BAIXO, ArrowDown: BAIXO,
+  KeyA: ESQUERDA, ArrowLeft: ESQUERDA, KeyD: DIREITA, ArrowRight: DIREITA,
+};
+const canvas = document.getElementById("canvas");
+const textos = document.getElementById("textos");
+const painel = document.getElementById("painel");
+const ctx = canvas.getContext("2d", { alpha: false });
+
+const resposta = await fetch("jogo.wasm");
+const { instance } = await WebAssembly.instantiate(await resposta.arrayBuffer());
+const wasm = instance.exports;
+
+// Visual sombrio, a menos que a URL peça ?visual=quadrados. Um .wasm sem
+// usar_arte (um port ainda incompleto) continua funcionando com quadrados.
+let visual = "quadrados";
+if (new URLSearchParams(location.search).get("visual") !== "quadrados" && wasm.usar_arte) {
+  const arte = new Uint8Array(await (await fetch("arte.bin")).arrayBuffer());
+  const destino = wasm.reservar_arte(arte.length);
+  new Uint8Array(wasm.memory.buffer, destino, arte.length).set(arte);
+  if (wasm.usar_arte() === 1) visual = "sombrio";
+}
+
+function mostrar() {
+  // A memória do WASM pode crescer, então a vista é refeita a cada quadro.
+  const pixels = new Uint8ClampedArray(
+    wasm.memory.buffer, wasm.ponteiro_buffer(), LARGURA * ALTURA * 4);
+  ctx.putImageData(new ImageData(pixels, LARGURA, ALTURA), 0, 0);
+}
+
+function jogar() {
+  const parametro = new URLSearchParams(location.search).get("seed");
+  let teclas = 0, toque = 0, inicioToque = null;
+  let anterior = performance.now(), acumulado = 0;
+
+  function reiniciar() {
+    const semente = parametro === null
+      ? crypto.getRandomValues(new Uint32Array(1))[0] : Number(parametro) >>> 0;
+    wasm.iniciar(semente, 0, 0);
+    acumulado = 0;
+    painel.hidden = true;
+  }
+
+  addEventListener("keydown", (e) => {
+    if (TECLAS[e.code]) { teclas |= TECLAS[e.code]; e.preventDefault(); }
+    if (e.code === "KeyR" || (e.code === "Enter" && wasm.estado() === 1)) {
+      e.preventDefault();
+      reiniciar();
+    }
+  });
+  addEventListener("keyup", (e) => { teclas &= ~(TECLAS[e.code] ?? 0); });
+  addEventListener("blur", () => { teclas = 0; toque = 0; inicioToque = null; });
+
+  // Arrastar o dedo: a direção desde o ponto inicial vira uma de 8 direções.
+  addEventListener("pointerdown", (e) => {
+    if (e.pointerType === "mouse" || inicioToque) return;
+    inicioToque = { id: e.pointerId, x: e.clientX, y: e.clientY };
+  });
+  addEventListener("pointermove", (e) => {
+    if (inicioToque?.id !== e.pointerId) return;
+    const dx = e.clientX - inicioToque.x, dy = e.clientY - inicioToque.y;
+    const ax = Math.abs(dx), ay = Math.abs(dy);
+    toque = 0;
+    if (Math.max(ax, ay) < 12) return;
+    if (ax > ay * 0.414) toque |= dx < 0 ? ESQUERDA : DIREITA;
+    if (ay > ax * 0.414) toque |= dy < 0 ? CIMA : BAIXO;
+  });
+  const soltar = (e) => {
+    if (inicioToque?.id === e.pointerId) { inicioToque = null; toque = 0; }
+  };
+  addEventListener("pointerup", soltar);
+  addEventListener("pointercancel", soltar);
+
+  function mostrarTextos() {
+    const s = Math.floor(wasm.passos() / 60);
+    const tempo = `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
+    const pontos = wasm.pontuacao() >>> 0;
+    textos.textContent = "";
+    for (const t of [`Vida ${wasm.vida()}`, `Pontos ${pontos}`, `Tempo ${tempo}`,
+                     `Onda ${wasm.onda()}`]) {
+      textos.append(Object.assign(document.createElement("span"), { textContent: t }));
+    }
+    if (wasm.estado() === 1 && painel.hidden) {
+      painel.innerHTML = "<h1>Fim de jogo</h1><p></p><button>Jogar de novo</button>";
+      painel.querySelector("p").textContent = `${pontos} pontos em ${tempo}`;
+      painel.querySelector("button").onclick = reiniciar;
+      painel.hidden = false;
+    }
+  }
+
+  function quadro(agora) {
+    // No máximo 5 passos por quadro: após uma pausa longa, o jogo não dispara.
+    acumulado = Math.min(acumulado + Math.max(0, agora - anterior), 5 * PASSO_MS);
+    anterior = agora;
+    while (acumulado >= PASSO_MS) {
+      wasm.atualizar(teclas | toque);
+      if (visual === "sombrio") wasm.animar();
+      acumulado -= PASSO_MS;
+    }
+    wasm.desenhar();
+    mostrar();
+    mostrarTextos();
+    requestAnimationFrame(quadro);
+  }
+
+  reiniciar();
+  requestAnimationFrame(quadro);
+}
+
+if (new URLSearchParams(location.search).has("bench")) {
+  const { testar } = await import("./teste.js");
+  await testar(wasm, visual, mostrar, textos, painel);
+} else {
+  jogar();
+}
+</script>
+</body>
+</html>
