@@ -5,24 +5,31 @@ chegam aos mesmos hashes de `vetores/`, então fazem exatamente o mesmo trabalho
 
 ## Resultado
 
-Sem SIMD, no visual sombrio, em relação a Rust (menor é mais rápido):
+Dez rodadas em ordem sorteada, sem SIMD, no visual sombrio. Tempo em relação a Rust (menor é mais
+rápido), com intervalo de 95% entre colchetes:
 
-| Versão | Simulação | Desenho |
-|---|---|---|
-| C | 0,86 a 0,92 | 0,92 a 1,01 |
-| Rust | 1 | 1 |
-| Blood | 1,01 a 1,04 | 1,07 a 1,13 |
-| JavaScript | 1,53 a 1,67 | 1,61 a 1,77 |
+| Versão | Zumbis | Simulação | Desenho | Quadro inteiro | Passos acima de 16,7 ms |
+|---|---|---|---|---|---|
+| C | 1.000 | 0,89 [0,86 a 0,91] | 0,98 [0,95 a 1,01] | 0,97 [0,95 a 1,01] | 0,2% |
+| C | 10.000 | 0,85 [0,84 a 0,86] | 0,96 [0,93 a 0,99] | 0,94 [0,92 a 0,97] | 30% |
+| Rust | 1.000 | 1 | 1 | 1 | menos de 0,1% |
+| Rust | 10.000 | 1 | 1 | 1 | 34% |
+| Blood | 1.000 | 1,04 [1,02 a 1,08] | 1,08 [1,07 a 1,16] | 1,08 [1,07 a 1,15] | 0,2% |
+| Blood | 10.000 | 1,03 [1,01 a 1,04] | 1,09 [1,07 a 1,12] | 1,08 [1,06 a 1,10] | 39% |
+| JavaScript | 1.000 | 1,63 [1,61 a 1,68] | 1,70 [1,68 a 1,79] | 1,70 [1,67 a 1,80] | 3% |
+| JavaScript | 10.000 | 1,55 [1,53 a 1,58] | 1,71 [1,67 a 1,75] | 1,68 [1,64 a 1,72] | 74% |
 
-- **C** é o mais rápido na simulação. No desenho, a vantagem sobre Rust é pequena sem SIMD e
-  some com SIMD.
-- **Blood** quase empata com Rust na simulação e fica um pouco atrás no desenho. Com SIMD
-  nas duas, o desenho de Blood leva de 5% a 14% mais tempo que o de Rust.
-- **JavaScript** é o mais lento em todas as linhas.
+- **C** ganhou de Rust na simulação em todas as rodadas. No quadro inteiro, ganhou com 10.000 zumbis
+  e empatou com 1.000.
+- **Blood** ficou de 3% a 4% atrás de Rust na simulação e cerca de 8% no quadro inteiro.
+- **JavaScript** levou cerca de 1,7 vez o tempo de Rust.
 
-## Medianas em ms por passo
+A razão é a mediana das dez razões, uma por rodada. O intervalo vem de reamostragem das rodadas e só
+cobre a variação nesta máquina. Dados e script em [medicoes/dez-rodadas/](medicoes/dez-rodadas/README.md).
 
-Média das medianas de duas rodadas.
+## Primeira medição: duas rodadas
+
+Média das medianas, em ms por passo. É a única com 50.000 zumbis, com quadrados e com SIMD.
 
 | Visual | Zumbis | Medida | C | Rust | Blood | JavaScript | C com SIMD | Rust com SIMD | Blood com SIMD |
 |---|---|---|---|---|---|---|---|---|---|
@@ -41,7 +48,7 @@ Média das medianas de duas rodadas.
 
 Os arquivos em `web/` são todos sem SIMD. JavaScript não tem SIMD.
 
-## Como foi medido
+## Como foi feita a primeira medição
 
 - Modo de teste da página (`?bench=N&seed=42`): 300 passos de aquecimento e 3.600 medidos.
 - Chrome 159 sem janela, Linux, máquina virtual com 4 núcleos (Xeon de 2,1 GHz), uma
@@ -65,9 +72,6 @@ Medições extras, em [medicoes/criticas/](medicoes/criticas/README.md):
 - **JavaScript.** As regras pedem contas de 32 bits, que JavaScript precisa imitar. Sem isso, a razão
   na simulação cai de 1,58 para 1,39, mas o hash muda.
 - **Travadas.** O p99 varia com o ambiente e não serve para ordenar as versões.
-- **60 quadros por segundo.** Com 10.000 zumbis, C, Rust e Blood passam de 16,7 ms em 30% a 41% dos
-  passos, e JavaScript em cerca de 75%.
-- **Quadro inteiro.** Com 1.000 zumbis no visual sombrio, C e Rust empatam.
 
 O código das quatro versões foi escrito por uma IA (Claude), e nenhum especialista o otimizou.
 

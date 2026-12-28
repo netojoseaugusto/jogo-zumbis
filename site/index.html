@@ -58,6 +58,7 @@ ol h3{margin-bottom:8px}
 .trilho i{display:block;height:24px;margin-top:5px}
 .trilho i:nth-child(1){background:var(--sim)}.trilho i:nth-child(2){background:var(--des);border-radius:0 4px 4px 0}
 .trilho u{position:absolute;top:-9px;bottom:-9px;border-left:2px dashed var(--osso)}
+.trilho s{position:absolute;top:11px;height:12px;border:solid var(--osso);border-width:0 2px;background:linear-gradient(var(--osso),var(--osso)) center/100% 2px no-repeat}
 .leg{display:flex;flex-wrap:wrap;gap:6px 22px;margin-top:20px}
 .leg span::before{content:"";display:inline-block;width:14px;height:14px;margin-right:8px;vertical-align:-2px;background:var(--c)}
 .leg .l::before{width:0;height:18px;border-left:2px dashed var(--osso);background:none;vertical-align:-4px}
@@ -90,7 +91,7 @@ footer{padding-block:28px;font-size:15px;color:var(--cinza)}footer p{max-width:9
 <header>
   <div class="txt">
     <h1>O mesmo jogo de zumbis em quatro linguagens</h1>
-    <p>O jogo foi escrito em C, Rust, Blood e JavaScript, com regras idênticas, para comparar o tempo de cada versão no navegador. C foi a mais rápida na simulação, com Rust e Blood perto. No quadro inteiro, com 1.000 zumbis, C e Rust empataram. JavaScript levou de 1,5 a 1,8 vez o tempo de Rust.</p>
+    <p>O jogo foi escrito em C, Rust, Blood e JavaScript, com regras idênticas, para comparar o tempo de cada versão no navegador. C foi a mais rápida com 10.000 zumbis e empatou com Rust com 1.000. Blood ficou cerca de 8% atrás de Rust. JavaScript levou cerca de 1,7 vez o tempo de Rust.</p>
     <p>As quatro gravações parecem iguais porque são. Cada uma saiu do programa daquela linguagem, e os 600 quadros de cada cena bateram pixel por pixel.</p>
     <a class="cta" href="#jogar">Jogar agora</a>
   </div>
@@ -131,7 +132,7 @@ footer{padding-block:28px;font-size:15px;color:var(--cinza)}footer p{max-width:9
     <li><h3>Uma referência em Rust</h3><p>Mapa aberto, arma que atira sozinha, zumbis que se empurram e ondas a cada 30 segundos. Sem engine nem bibliotecas externas.</p></li>
     <li><h3>Um visual sombrio</h3><p>Os quadrados coloridos deram lugar a zumbis, sangue e luz em volta do jogador. A arte foi gerada por código, e o processador desenha cada pixel.</p></li>
     <li><h3>Três novas versões</h3><p>Blood, JavaScript e C seguiram a mesma especificação e usam a mesma página e a mesma arte. Só o programa do jogo muda.</p></li>
-    <li><h3>Uma medição conjunta</h3><p>Todas na mesma máquina, uma por vez, em duas rodadas com a ordem trocada. Cada teste aquece por 300 passos e mede 3.600.</p></li>
+    <li><h3>Uma medição conjunta</h3><p>Todas na mesma máquina, uma por vez, em dez rodadas com a ordem sorteada. Cada teste aquece por 300 passos e mede 3.600.</p></li>
   </ol>
 </section>
 
@@ -147,9 +148,9 @@ footer{padding-block:28px;font-size:15px;color:var(--cinza)}footer p{max-width:9
   <div class="leg"><span style="--c:var(--sim)">Simulação</span><span style="--c:var(--des)">Desenho</span><span class="l">Limite de 16,7 ms</span></div>
   <div class="barras" id="barras" style="margin-top:22px"></div>
   <p id="dica">Passe o mouse ou toque em uma barra para ver as duas partes.</p>
-  <p class="cinza">Milissegundos por quadro, menor é melhor. Visual sombrio, sem SIMD. Cada barra soma a mediana da simulação e a do desenho, o que dá uma boa aproximação do quadro inteiro. Os quadros mais pesados demoram mais que isso.</p>
+  <p class="cinza">Milissegundos por quadro, menor é melhor. Visual sombrio, sem SIMD. Cada barra soma a mediana da simulação e a do desenho, o que dá uma boa aproximação do quadro inteiro. O traço na ponta é a margem de erro de 95% do quadro inteiro, em dez rodadas. Com 50.000 zumbis, foram duas rodadas, sem margem.</p>
   <p style="margin-top:22px"><strong>Meça no seu aparelho.</strong> O teste usa 1.000 zumbis e leva cerca de meio minuto em um computador comum. Deixe a aba visível até o fim e compare só o tempo de desenho (<code>desenhar_ms</code>), porque aqui o relógio do navegador é impreciso para a simulação: <span id="medir"></span></p>
-  <details><summary>Ver todos os números, com e sem SIMD</summary>
+  <details><summary>Ver a primeira medição, de duas rodadas, com e sem SIMD</summary>
     <div class="scroll" tabindex="0"><table id="tab"></table></div>
   </details>
 </section>
@@ -162,7 +163,7 @@ footer{padding-block:28px;font-size:15px;color:var(--cinza)}footer p{max-width:9
     <h3>C</h3>
     <p>Criada no começo dos anos 1970, ainda é a base de sistemas operacionais e de muitos programas. Traduz quase direto para o que o processador faz e deixa a memória por conta de quem programa.</p>
     <p>O preço é a segurança: se o código ler fora de uma lista, C não avisa. Por isso, os testes desta versão rodam com verificadores extras. No jogo, a partida inteira fica em memória de tamanho fixo.</p>
-    <div class="n"><div><b>0,86 a 0,92</b><span>do tempo de Rust na simulação</span></div><div><b>0,92 a 1,01</b><span>no desenho</span></div><div><b>18 KB</b><span>de programa, o menor</span></div></div>
+    <div class="n"><div><b>0,85 a 0,89</b><span>do tempo de Rust na simulação</span></div><div><b>0,96 a 0,98</b><span>no desenho</span></div><div><b>18 KB</b><span>de programa, o menor</span></div></div>
   </div><pre tabindex="0"><code>static inline uint32_t pcg32_proximo(Pcg32 *g) {
     uint64_t antigo = g->estado;
     g->estado = antigo * PCG32_MULTIPLICADOR + PCG32_INCREMENTO;
@@ -187,8 +188,8 @@ footer{padding-block:28px;font-size:15px;color:var(--cinza)}footer p{max-width:9
   <div class="ling"><div>
     <h3>Blood</h3>
     <p>É a novata: foi <a href="https://flaviocopes.com/blood/">anunciada em 22 de dezembro de 2026</a> pela Anomaly. Lembra Rust, com donos para os dados e sem coletor de lixo, mas com uma escrita mais curta. As funções também declaram de quais serviços dependem, como arquivos ou relógio, o que facilita os testes.</p>
-    <p>Ainda é <em>pre-alpha</em>: o <a href="https://github.com/anomalyco/blood">próprio projeto</a> avisa que ela vai mudar muito e não deve ir para produção. No jogo, faltaram variáveis globais e foi preciso contornar isso. Mesmo assim, quase empatou com Rust na simulação.</p>
-    <div class="n"><div><b>1,01 a 1,04</b><span>do tempo de Rust na simulação</span></div><div><b>1,07 a 1,13</b><span>no desenho</span></div><div><b>67 KB</b><span>de programa</span></div></div>
+    <p>Ainda é <em>pre-alpha</em>: o <a href="https://github.com/anomalyco/blood">próprio projeto</a> avisa que ela vai mudar muito e não deve ir para produção. No jogo, faltaram variáveis globais e foi preciso contornar isso. Mesmo assim, ficou só 3% a 4% atrás de Rust na simulação.</p>
+    <div class="n"><div><b>1,03 a 1,04</b><span>do tempo de Rust na simulação</span></div><div><b>1,08 a 1,09</b><span>no desenho</span></div><div><b>67 KB</b><span>de programa</span></div></div>
   </div><pre tabindex="0"><code>pub fn Pcg32.proximo(mut g: Pcg32) -> u32 {
     let antigo = g.estado
     g.estado = antigo.wrapping_mul(MULTIPLICADOR).wrapping_add(INCREMENTO)
@@ -200,7 +201,7 @@ footer{padding-block:28px;font-size:15px;color:var(--cinza)}footer p{max-width:9
     <h3>JavaScript</h3>
     <p>Nasceu em 1995 e é a linguagem que todo navegador já entende. Não precisa ser compilada antes: o navegador traduz e otimiza o código enquanto ele roda, e um coletor de lixo cuida da memória.</p>
     <p>É a única das quatro que não vira WebAssembly. Seus números têm 64 bits, então cada conta precisa ser arredondada para 32 para dar o mesmo resultado. Sem isso, a simulação ficou mais de 10% mais rápida, mas a partida deixou de ser idêntica. Também falta um inteiro rápido de 64 bits, e por isso o trecho do sorteio ficou mais longo.</p>
-    <div class="n"><div><b>1,53 a 1,67</b><span>do tempo de Rust na simulação</span></div><div><b>1,61 a 1,77</b><span>no desenho</span></div></div>
+    <div class="n"><div><b>1,55 a 1,63</b><span>do tempo de Rust na simulação</span></div><div><b>1,70 a 1,71</b><span>no desenho</span></div></div>
   </div><pre tabindex="0"><code>proximo() {
   const alto = this.alto, baixo = this.baixo;
   // estado = estado * MULTIPLICADOR + INCREMENTO, com volta em 64 bits.
@@ -235,7 +236,7 @@ footer{padding-block:28px;font-size:15px;color:var(--cinza)}footer p{max-width:9
   <div>
     <h2>O que dá para concluir</h2>
     <ul>
-      <li>C foi de 8% a 14% mais rápida que Rust na simulação, mas quase empatou com Rust no desenho.</li>
+      <li>C levou de 11% a 15% menos tempo que Rust na simulação e venceu em todas as rodadas. No desenho, a diferença foi de 2% a 4%.</li>
       <li>Blood chegou perto de Rust, mesmo sendo uma linguagem recém-lançada.</li>
       <li>JavaScript foi a mais lenta em todas as medidas, mas ainda roda bem com 1.000 zumbis.</li>
     </ul>
@@ -244,14 +245,14 @@ footer{padding-block:28px;font-size:15px;color:var(--cinza)}footer p{max-width:9
     <h2>O que não dá</h2>
     <ul>
       <li>Os números valem para uma máquina virtual na nuvem, com Chrome 159. O mesmo código fora do navegador pode dar outra ordem.</li>
-      <li>Foram só duas rodadas. Entre elas, a mediana mudou até 5% na maior parte dos casos e 14% no pior, sempre no desenho. Ignore diferenças pequenas.</li>
+      <li>As margens de erro cobrem a variação entre as rodadas, não a troca de máquina. Com 50.000 zumbis foram só duas rodadas, sem margem.</li>
       <li>A vantagem de C não é só da linguagem. A forma de um laço e a conferência de limites explicam cerca de 80% dela. Só com o laço mudado, Rust ficou cerca de 7% mais rápida.</li>
       <li>Este é um só jogo. Outro tipo de programa pode dar outra ordem.</li>
     </ul>
   </div>
 </section>
 
-<footer><p>Medições de 28 de dezembro de 2026, com Rust 1.100.1, Clang 18.1.3 e Blood 0.0.25. Os comandos das partidas foram gerados por script, não por uma pessoa jogando. Na cena de 10.000 zumbis, o jogador é invencível e os mortos são repostos. Tamanhos do programa em milhares de bytes, sem SIMD. As gravações de Blood foram feitas com SIMD, e o jogo desta página roda sem. A imagem é a mesma. O código das quatro versões foi escrito por uma IA (Claude); um especialista em cada linguagem poderia chegar a outros tempos.</p></footer>
+<footer><p><a href="https://github.com/netojoseaugusto/jogo-zumbis">Código, dados e instruções para repetir a medição</a>. Medições de 28 de dezembro de 2026, com Rust 1.100.1, Clang 18.1.3 e Blood 0.0.25. Os comandos das partidas foram gerados por script, não por uma pessoa jogando. Na cena de 10.000 zumbis, o jogador é invencível e os mortos são repostos. Tamanhos do programa em milhares de bytes, sem SIMD. As gravações de Blood foram feitas com SIMD, e o jogo desta página roda sem. A imagem é a mesma. O código das quatro versões foi escrito por uma IA (Claude); um especialista em cada linguagem poderia chegar a outros tempos.</p></footer>
 
 <script>
 {
@@ -305,26 +306,31 @@ $$('.amp').forEach(b=>b.onclick=()=>{const v=document.getElementById(b.dataset.v
   else if(v.webkitEnterFullscreen)v.webkitEnterFullscreen()});
 cena('partida');
 
-// Medianas em ms (média de duas rodadas). [simulação, desenho] sem SIMD e com SIMD.
+// Medianas de dez rodadas, em ms: [simulação, desenho, margem do quadro inteiro].
 const D={
+  1000:{c:[.235,5.73,5.88,6.38],rust:[.265,5.94,6.05,6.32],blood:[.275,6.52,6.71,7.15],javascript:[.435,10.11,10.44,11.39]},
+  10000:{c:[2.21,11.10,13.20,13.92],rust:[2.60,11.55,13.94,15.08],blood:[2.66,12.50,14.82,16.13],javascript:[4.05,20.03,23.44,25.25]},
+  50000:{c:[12.87,18.79],rust:[14.41,19.70],blood:[14.87,21.40],javascript:[22.30,34.59]}};
+// Primeira medição: média de duas rodadas. [simulação, desenho] sem SIMD e com SIMD.
+const T={
   1000:{c:[.245,5.97,.242,5.19],rust:[.265,5.90,.265,5.21],blood:[.275,6.67,.275,5.46],javascript:[.443,10.43]},
   10000:{c:[2.33,10.87,2.32,10.26],rust:[2.70,11.81,2.58,10.27],blood:[2.73,12.59,2.74,11.71],javascript:[4.12,19.01]},
   50000:{c:[12.87,18.79,13.10,18.50],rust:[14.41,19.70,14.46,18.59],blood:[14.87,21.40,14.81,20.60],javascript:[22.30,34.59]}};
 const A={1000:'Com 1.000 zumbis, o quadro típico cabe no limite em todas, e quase todo o tempo vai para o desenho.',
-  10000:'Com 10.000 zumbis, o quadro típico só passa do limite em JavaScript. Em um teste à parte, C, Rust e Blood passaram dele em 30% a 41% dos quadros, e JavaScript em cerca de 75%.',
+  10000:'Com 10.000 zumbis, o quadro típico só passa do limite em JavaScript. Contando os quadros pesados, todas passam em parte do tempo: C em 30% dos quadros, Rust em 34%, Blood em 39% e JavaScript em 74%.',
   50000:'Com 50.000 zumbis, nenhuma linguagem mantém 60 quadros por segundo nesta máquina.'};
 function barras(q){
-  const max=Math.max(17.8,...L.map(([id])=>D[q][id][0]+D[q][id][1]));
+  const max=Math.max(17.8,...L.map(([id])=>D[q][id][3]||D[q][id][0]+D[q][id][1]));
   $('#achado').textContent=A[q];
-  $('#barras').innerHTML=L.map(([id,n])=>{const[s,d]=D[q][id];
-    return `<div class="lin" tabindex="0" data-d="${n}: ${f(s,2)} ms na simulação e ${f(d,2)} ms no desenho."><b>${n}</b><div class="trilho"><i style="width:${s/max*100}%"></i><i style="width:${d/max*100}%"></i><u style="left:${16.67/max*100}%"></u></div><output>${f(s+d)} ms</output></div>`}).join('');
+  $('#barras').innerHTML=L.map(([id,n])=>{const[s,d,m1,m2]=D[q][id];
+    return `<div class="lin" tabindex="0" data-d="${n}: ${f(s,2)} ms na simulação e ${f(d,2)} ms no desenho.${m1?` Quadro inteiro entre ${f(m1)} e ${f(m2)} ms.`:''}"><b>${n}</b><div class="trilho"><i style="width:${s/max*100}%"></i><i style="width:${d/max*100}%"></i><u style="left:${16.67/max*100}%"></u>${m1?`<s style="left:${m1/max*100}%;width:${(m2-m1)/max*100}%"></s>`:''}</div><output>${f(s+d)} ms</output></div>`}).join('');
   $$('.lin').forEach(l=>{for(const e of['pointerenter','focus','click'])l.addEventListener(e,()=>{$('#dica').textContent=l.dataset.d})});
   $$('.qtd').forEach(b=>b.setAttribute('aria-pressed',b.dataset.q===String(q)));
 }
 $$('.qtd').forEach(b=>b.onclick=()=>{barras(b.dataset.q);$('#dica').textContent='Passe o mouse ou toque em uma barra para ver as duas partes.'});
 barras(10000);
 $('#tab').innerHTML='<thead><tr><th>Mediana em ms</th>'+L.map(l=>`<th>${l[1]}</th>`).join('')+L.slice(0,3).map(l=>`<th>${l[1]} com SIMD</th>`).join('')+'</tr></thead><tbody>'+
-  Object.keys(D).map(q=>['Simulação','Desenho'].map((m,k)=>`<tr><td>${m}, ${(+q).toLocaleString('pt-BR')}</td>`+L.map(([id])=>`<td>${f(D[q][id][k],2)}</td>`).join('')+L.slice(0,3).map(([id])=>`<td>${f(D[q][id][k+2],2)}</td>`).join('')+'</tr>').join('')).join('')+'</tbody>';
+  Object.keys(T).map(q=>['Simulação','Desenho'].map((m,k)=>`<tr><td>${m}, ${(+q).toLocaleString('pt-BR')}</td>`+L.map(([id])=>`<td>${f(T[q][id][k],2)}</td>`).join('')+L.slice(0,3).map(([id])=>`<td>${f(T[q][id][k+2],2)}</td>`).join('')+'</tr>').join('')).join('')+'</tbody>';
 }
 </script>
 </body>
