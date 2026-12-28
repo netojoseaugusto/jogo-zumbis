@@ -106,6 +106,7 @@ A raiz tem o que é comum a todas as linguagens. Cada versão fica em sua própr
 | `blood/` | Versão em Blood |
 | `javascript/` | Versão em JavaScript |
 | `c/` | Versão em C |
+| `site/` | Site que explica a comparação e deixa jogar as quatro versões |
 
 As entradas gravadas foram geradas por script (`ferramentas/gerar_entradas.py`),
 não por uma pessoa jogando.
