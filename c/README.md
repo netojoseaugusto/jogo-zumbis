@@ -54,7 +54,8 @@ Tamanho do `.wasm`, em bytes: Rust 45.909, C 18.089, Rust com SIMD 46.461, C com
 
 - **Simulação:** C foi de 10% a 16% mais rápido em todas as linhas. Conferir os índices dos
   vetores explica só parte disso: tirar essa conferência do laço dos vizinhos em Rust
-  rendeu cerca de 2% com 10.000 zumbis. O resto não foi investigado. Os compiladores também
+  rendeu cerca de 2% com 10.000 zumbis. Um teste posterior, em [medicoes/criticas/](../medicoes/criticas/README.md),
+  mudou também a forma do laço e explicou cerca de 80% da vantagem. Os compiladores também
   diferem: Clang 18 usa LLVM 18, e Rust 1.100 usa LLVM 23.
 - **Desenho:** empate no visual sombrio, dentro da variação. Nos quadrados, Rust com SIMD
   é o mais rápido a partir de 10.000 zumbis.

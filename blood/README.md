@@ -49,7 +49,8 @@ máquina virtual com 4 núcleos. Diferenças de poucos por cento podem ser ruíd
 Tamanho do `.wasm`, em bytes: Rust 45.909, Blood 64.823, Rust com SIMD 46.461, Blood
 sem SIMD 66.650.
 
-As colunas "Rust" e "Blood" são as compilações padrão, que diferem em dois pontos:
+Desde então, `compilar.sh` desliga o SIMD, para `web/jogo-blood.wasm` ficar em condições iguais às
+de Rust e C. Na tabela, a coluna "Blood" ainda é a compilação com SIMD. As diferenças são duas:
 
 - **SIMD.** Blood liga as instruções vetoriais do WASM por padrão; Rust, não. Para
   comparar em condições iguais, use Rust com Blood sem SIMD, ou Rust com SIMD com Blood.

@@ -1,0 +1,136 @@
+diff -ru '--exclude=target' '--exclude=Cargo.lock' novo/rust/Cargo.toml novo/rust/Cargo.toml
+--- novo/rust/Cargo.toml	2026-12-28 13:54:29.641974211 +0000
++++ novo/rust/Cargo.toml	2026-12-28 13:54:30.194301925 +0000
+@@ -1,7 +1,7 @@
+ [package]
+ name = "jogo-zumbis"
+ version = "1.0.0"
+-edition = "2024"
++edition = "2021"
+ 
+ [lib]
+ name = "jogo_zumbis"
+diff -ru '--exclude=target' '--exclude=Cargo.lock' novo/rust/src/api.rs novo/rust/src/api.rs
+--- novo/rust/src/api.rs	2026-12-28 13:54:29.642391821 +0000
++++ novo/rust/src/api.rs	2026-12-28 13:54:30.194334710 +0000
+@@ -26,7 +26,7 @@
+ }
+ 
+ /// modo 0 = jogo; qualquer outro valor = teste com `quantidade` zumbis.
+-#[unsafe(no_mangle)]
++#[no_mangle]
+ pub extern "C" fn iniciar(semente: u32, modo: u32, quantidade: u32) {
+     let modo = if modo == 0 { Modo::Jogo } else { Modo::Teste };
+     PARTIDA.with_borrow_mut(|p| {
+@@ -37,12 +37,12 @@
+     });
+ }
+ 
+-#[unsafe(no_mangle)]
++#[no_mangle]
+ pub extern "C" fn atualizar(entrada: u32) {
+     PARTIDA.with_borrow_mut(|p| p.jogo.atualizar(entrada));
+ }
+ 
+-#[unsafe(no_mangle)]
++#[no_mangle]
+ pub extern "C" fn desenhar() {
+     PARTIDA.with_borrow_mut(|p| match &mut p.visual {
+         Some(v) => v.desenhar(&p.jogo, &mut p.buffer),
+@@ -51,7 +51,7 @@
+ }
+ 
+ /// Reserva espaço para o JavaScript copiar o arquivo arte.bin.
+-#[unsafe(no_mangle)]
++#[no_mangle]
+ pub extern "C" fn reservar_arte(bytes: u32) -> *mut u8 {
+     PARTIDA.with_borrow_mut(|p| {
+         p.arquivo = vec![0; bytes as usize];
+@@ -61,7 +61,7 @@
+ 
+ /// Lê a arte copiada e liga o visual sombrio. Devolve 1 se deu certo; senão 0,
+ /// e o desenho continua com quadrados.
+-#[unsafe(no_mangle)]
++#[no_mangle]
+ pub extern "C" fn usar_arte() -> u32 {
+     PARTIDA.with_borrow_mut(|p| {
+         let arquivo = std::mem::take(&mut p.arquivo);
+@@ -72,7 +72,7 @@
+ 
+ /// Avança as animações; chamar uma vez depois de cada atualizar(). Com
+ /// quadrados, não faz nada.
+-#[unsafe(no_mangle)]
++#[no_mangle]
+ pub extern "C" fn animar() {
+     PARTIDA.with_borrow_mut(|p| {
+         if let Some(v) = &mut p.visual {
+@@ -81,43 +81,43 @@
+     });
+ }
+ 
+-#[unsafe(no_mangle)]
++#[no_mangle]
+ pub extern "C" fn ponteiro_buffer() -> *const u32 {
+     ler(|p| p.buffer.as_ptr())
+ }
+ 
+-#[unsafe(no_mangle)]
++#[no_mangle]
+ pub extern "C" fn vida() -> i32 {
+     ler(|p| p.jogo.vida)
+ }
+ 
+-#[unsafe(no_mangle)]
++#[no_mangle]
+ pub extern "C" fn pontuacao() -> u32 {
+     ler(|p| p.jogo.pontos)
+ }
+ 
+ /// 0 = jogando; 1 = fim de jogo.
+-#[unsafe(no_mangle)]
++#[no_mangle]
+ pub extern "C" fn estado() -> u32 {
+     ler(|p| p.jogo.fim as u32)
+ }
+ 
+-#[unsafe(no_mangle)]
++#[no_mangle]
+ pub extern "C" fn passos() -> u32 {
+     ler(|p| p.jogo.passos)
+ }
+ 
+-#[unsafe(no_mangle)]
++#[no_mangle]
+ pub extern "C" fn onda() -> u32 {
+     ler(|p| p.jogo.onda())
+ }
+ 
+-#[unsafe(no_mangle)]
++#[no_mangle]
+ pub extern "C" fn quantidade_zumbis() -> u32 {
+     ler(|p| p.jogo.zumbis.len() as u32)
+ }
+ 
+-#[unsafe(no_mangle)]
++#[no_mangle]
+ pub extern "C" fn hash_estado() -> u32 {
+     ler(|p| p.jogo.hash())
+ }
+diff -ru '--exclude=target' '--exclude=Cargo.lock' novo/rust/src/simulacao.rs novo/rust/src/simulacao.rs
+--- novo/rust/src/simulacao.rs	2026-12-28 13:54:29.642552584 +0000
++++ novo/rust/src/simulacao.rs	2026-12-28 13:55:51.520785886 +0000
+@@ -97,7 +97,7 @@
+         let (raio_min, raio_max) = match modo {
+             Modo::Jogo => (RAIO_MIN_JOGO, RAIO_MAX_JOGO),
+             // A área cresce com a quantidade, mantendo a densidade inicial.
+-            Modo::Teste => (RAIO_MIN_TESTE, RAIO_MIN_TESTE + (quantidade * 200).isqrt() as i32),
++            Modo::Teste => (RAIO_MIN_TESTE, RAIO_MIN_TESTE + raiz_inteira(quantidade * 200) as i32),
+         };
+         let mut jogo = Jogo {
+             modo,
+@@ -391,3 +391,5 @@
+         self.u32(v.to_bits());
+     }
+ }
++
++fn raiz_inteira(v: u32) -> u32 { let mut r = 0u32; while (r + 1) * (r + 1) <= v { r += 1 } r }

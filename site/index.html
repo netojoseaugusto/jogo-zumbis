@@ -1,0 +1,331 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Zumbis em quatro linguagens</title>
+<meta name="description" content="Jogue o mesmo jogo de zumbis em C, Rust, Blood e JavaScript e veja quanto tempo cada versão leva.">
+<meta property="og:type" content="website">
+<meta property="og:locale" content="pt_BR">
+<meta property="og:title" content="O mesmo jogo de zumbis em quatro linguagens">
+<meta property="og:description" content="Jogue em C, Rust, Blood e JavaScript e veja quanto tempo cada versão leva.">
+<meta property="og:url" content="__ENDERECO__/">
+<meta property="og:image" content="__ENDERECO__/previa.jpg">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='14' fill='%23b3141b'/%3E%3Ccircle cx='11' cy='11' r='4' fill='%23ff8a80'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Alegreya+Sans:wght@400;500;700&family=Grenze:wght@600;700&family=JetBrains+Mono&display=swap">
+<style>
+:root{color-scheme:dark;--pedra:#1b1a1c;--fundo:#121113;--sangue:#7d0d12;--osso:#f3ede2;--cinza:#b9b2a8;--linha:#3b383b;--brasa:#ffcf70;--sim:#e76624;--des:#338ced}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:16px}
+body{margin:0;background:var(--fundo);color:var(--osso);font:17px/1.55 "Alegreya Sans",system-ui,sans-serif;font-variant-numeric:lining-nums;overflow-x:clip}
+section,header,footer{padding-block:clamp(32px,5vw,72px);padding-inline:max(16px,calc((100vw - 1240px)/2),4vw)}
+h1,h2,h3{font-family:Grenze,Georgia,serif;line-height:1.05;margin:0;text-wrap:balance}
+h1{font-size:clamp(36px,4.4vw,52px)}h2{font-size:clamp(30px,3.6vw,42px)}h3{font-size:26px}
+p{margin:0;max-width:68ch}a{color:var(--brasa)}
+.cinza{color:var(--cinza)}
+header{background:var(--sangue);display:grid;grid-template-columns:minmax(0,4fr) minmax(0,9fr);gap:clamp(20px,3vw,44px);align-items:center;padding-block:clamp(24px,3vw,44px)}
+header .txt{display:grid;gap:18px}
+header .txt p{font-size:18px}
+.videos{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+figure{margin:0;position:relative;background:#000}
+video{display:block;width:100%;aspect-ratio:16/9;background:#000}
+figcaption{display:flex;justify-content:space-between;align-items:center;gap:8px;background:var(--fundo);padding:4px 4px 4px 12px;font-weight:700;font-size:18px}
+button{font:500 16px "Alegreya Sans",system-ui,sans-serif;color:var(--osso);background:transparent;border:1px solid currentColor;border-radius:4px;min-height:44px;padding:0 16px;cursor:pointer}
+button:hover{background:#fff2}
+button[aria-pressed=true]{background:var(--osso);color:#17151a;border-color:var(--osso)}
+button:focus-visible,input:focus-visible,a:focus-visible,summary:focus-visible,.scroll:focus-visible,pre:focus-visible{outline:3px solid var(--brasa);outline-offset:2px}
+figcaption button{border:0;min-width:44px;font-size:15px;color:var(--cinza)}
+.ctl{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:10px}
+.ctl input{flex:1 1 140px;height:44px;accent-color:var(--brasa)}
+#aviso{flex-basis:100%}#aviso:empty{display:none}
+.cta{display:inline-flex;align-items:center;justify-self:start;min-height:48px;padding:0 24px;border-radius:4px;background:var(--brasa);color:#17151a;font-weight:700;font-size:19px;text-decoration:none}
+.cta:hover{background:#ffe0a3}
+#palco{position:relative;margin-top:14px;aspect-ratio:16/9;max-height:82vh;max-width:calc(82vh*16/9);background:#000 center/cover url(capa-partida.jpg);display:grid;place-items:center}
+#palco iframe{position:absolute;inset:0;width:100%;height:100%;border:0}
+#palco .cta{border:0;cursor:pointer}
+#jogar p+p{margin-top:10px}
+.duas{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:clamp(24px,5vw,72px)}
+.duas>div{display:grid;gap:14px;align-content:start}
+.pedra{background:var(--pedra)}
+ol{list-style:none;margin:32px 0 0;padding:0;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:28px}
+ol li{border-top:4px solid var(--sangue);padding-top:14px}
+ol h3{margin-bottom:8px}
+.barras{display:grid;gap:18px;margin:12px 0 8px;position:relative}
+.lin{display:grid;grid-template-columns:104px minmax(0,1fr) 84px;gap:12px;align-items:center}
+.lin b{font-size:19px}.lin output{font-size:20px;font-weight:700;font-variant-numeric:lining-nums tabular-nums;text-align:right;white-space:nowrap}
+.trilho{position:relative;height:34px;display:flex;gap:2px}
+.trilho i{display:block;height:24px;margin-top:5px}
+.trilho i:nth-child(1){background:var(--sim)}.trilho i:nth-child(2){background:var(--des);border-radius:0 4px 4px 0}
+.trilho u{position:absolute;top:-9px;bottom:-9px;border-left:2px dashed var(--osso)}
+.leg{display:flex;flex-wrap:wrap;gap:6px 22px;margin-top:20px}
+.leg span::before{content:"";display:inline-block;width:14px;height:14px;margin-right:8px;vertical-align:-2px;background:var(--c)}
+.leg .l::before{width:0;height:18px;border-left:2px dashed var(--osso);background:none;vertical-align:-4px}
+#achado{font-size:20px;min-height:1.6em;margin-top:18px}
+#dica{min-height:1.6em;color:var(--cinza)}
+.seg{display:flex;flex-wrap:wrap;gap:8px;margin:22px 0 4px}
+details{margin-top:24px;border-top:1px solid var(--linha)}summary{cursor:pointer;padding:12px 0;font-weight:700;min-height:44px}
+.scroll,pre{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-variant-numeric:lining-nums tabular-nums;font-size:16px}
+th,td{padding:8px 10px;border-bottom:1px solid var(--linha);text-align:right;white-space:nowrap}
+th:first-child,td:first-child{text-align:left;position:sticky;left:0;background:var(--pedra)}
+.ling{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.15fr);gap:20px clamp(24px,4vw,56px);padding-block:36px;border-top:1px solid var(--linha)}
+.ling>div{display:grid;gap:12px;align-content:start}
+.ling h3{font-size:36px}
+.ling .n{display:flex;flex-wrap:wrap;gap:6px 28px;margin-top:4px}
+.ling .n b{display:block;font:700 30px/1.1 Grenze,Georgia,serif;color:var(--brasa)}
+.ling .n span{font-size:15px;color:var(--cinza)}
+pre{align-self:start;margin:0;background:var(--fundo);padding:16px;font:14px/1.55 "JetBrains Mono",ui-monospace,monospace;tab-size:2;border-radius:4px}
+dl{margin:28px 0 0;columns:2;column-gap:clamp(24px,5vw,72px)}
+dl div{break-inside:avoid;padding-bottom:20px}
+dt{font:700 24px/1.2 Grenze,Georgia,serif}dd{margin:4px 0 0}
+ul{margin:0;padding-left:1.1em;display:grid;gap:10px}
+.lim{background:var(--sangue)}
+footer{padding-block:28px;font-size:15px;color:var(--cinza)}footer p{max-width:90ch}
+@media(max-width:980px){header{grid-template-columns:minmax(0,1fr)}ol{grid-template-columns:repeat(2,minmax(0,1fr))}.ling{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:620px){.duas,ol{grid-template-columns:minmax(0,1fr)}dl{columns:1}.lin{grid-template-columns:82px minmax(0,1fr) 70px;gap:8px}.lin b{font-size:16px}.lin output{font-size:17px}figcaption{font-size:16px;padding-left:8px}figcaption button{padding:0 8px;font-size:14px}pre{font-size:13px}.videos{gap:4px}}
+</style>
+</head>
+<body>
+<header>
+  <div class="txt">
+    <h1>O mesmo jogo de zumbis em quatro linguagens</h1>
+    <p>O jogo foi escrito em C, Rust, Blood e JavaScript, com regras idênticas, para comparar o tempo de cada versão no navegador. C foi a mais rápida na simulação, com Rust e Blood perto. No quadro inteiro, com 1.000 zumbis, C e Rust empataram. JavaScript levou de 1,5 a 1,8 vez o tempo de Rust.</p>
+    <p>As quatro gravações parecem iguais porque são. Cada uma saiu do programa daquela linguagem, e os 600 quadros de cada cena bateram pixel por pixel.</p>
+    <a class="cta" href="#jogar">Jogar agora</a>
+  </div>
+  <div>
+    <div class="videos" id="videos"></div>
+    <div class="ctl">
+      <button id="tocar">Tocar</button>
+      <input id="tempo" type="range" min="0" max="20" step="0.05" value="0" aria-label="Posição das gravações">
+      <button class="cena" id="cena-partida" data-c="partida" aria-pressed="true">Partida normal</button>
+      <button class="cena" id="cena-multidao" data-c="multidao" aria-pressed="false">10.000 zumbis</button>
+      <span id="aviso" role="status"></span>
+    </div>
+  </div>
+</header>
+
+<section id="jogar">
+  <h2>Jogue na linguagem que quiser</h2>
+  <p style="margin-top:12px">Mova com WASD ou as setas. No celular, arraste o dedo sobre o jogo. A arma atira sozinha no zumbi mais próximo, e R recomeça a partida.</p>
+  <div class="seg" role="group" aria-label="Linguagem do jogo" id="escolha"></div>
+  <div id="palco"><button class="cta" id="comecar">Começar</button></div>
+  <p class="cinza" style="margin-top:12px">O jogo baixa cerca de 9 MB na primeira vez. <a id="cheia" href="jogo/?versao=c">Abrir o jogo em uma página inteira</a></p>
+</section>
+
+<section class="duas">
+  <div>
+    <h2>As gravações mostram o jogo, não a velocidade</h2>
+    <p>O jogo avança em passos fixos de 1/60 de segundo. As gravações guardam um quadro a cada dois passos e tocam todas no mesmo ritmo, mesmo quando a linguagem demorou mais para calcular. Para ver quem é mais rápido, use o gráfico mais abaixo.</p>
+  </div>
+  <div>
+    <h2>Resultado igual garante o mesmo jogo</h2>
+    <p>Se uma versão desenhasse menos sangue ou esquecesse uma colisão, pareceria mais rápida sem ser. Por isso, todas recebem a mesma semente e os mesmos comandos, e precisam chegar ao mesmo hash, uma espécie de impressão digital da partida.</p>
+  </div>
+</section>
+
+<section class="pedra">
+  <h2>O que foi feito</h2>
+  <ol>
+    <li><h3>Uma referência em Rust</h3><p>Mapa aberto, arma que atira sozinha, zumbis que se empurram e ondas a cada 30 segundos. Sem engine nem bibliotecas externas.</p></li>
+    <li><h3>Um visual sombrio</h3><p>Os quadrados coloridos deram lugar a zumbis, sangue e luz em volta do jogador. A arte foi gerada por código, e o processador desenha cada pixel.</p></li>
+    <li><h3>Três novas versões</h3><p>Blood, JavaScript e C seguiram a mesma especificação e usam a mesma página e a mesma arte. Só o programa do jogo muda.</p></li>
+    <li><h3>Uma medição conjunta</h3><p>Todas na mesma máquina, uma por vez, em duas rodadas com a ordem trocada. Cada teste aquece por 300 passos e mede 3.600.</p></li>
+  </ol>
+</section>
+
+<section>
+  <h2>Quanto tempo cada linguagem gasta em um quadro</h2>
+  <p style="margin-top:12px">Foram comparadas duas tarefas. A <strong>simulação</strong> move zumbis, resolve colisões e escolhe o alvo. O <strong>desenho</strong> pinta a tela de 960 × 540. Para rodar a 60 quadros por segundo, as duas juntas precisam caber em 16,7 ms.</p>
+  <div class="seg" role="group" aria-label="Quantidade de zumbis">
+    <button class="qtd" id="q1000" data-q="1000" aria-pressed="false">1.000 zumbis</button>
+    <button class="qtd" id="q10000" data-q="10000" aria-pressed="true">10.000 zumbis</button>
+    <button class="qtd" id="q50000" data-q="50000" aria-pressed="false">50.000 zumbis</button>
+  </div>
+  <p id="achado" role="status"></p>
+  <div class="leg"><span style="--c:var(--sim)">Simulação</span><span style="--c:var(--des)">Desenho</span><span class="l">Limite de 16,7 ms</span></div>
+  <div class="barras" id="barras" style="margin-top:22px"></div>
+  <p id="dica">Passe o mouse ou toque em uma barra para ver as duas partes.</p>
+  <p class="cinza">Milissegundos por quadro, menor é melhor. Visual sombrio, sem SIMD. Cada barra soma a mediana da simulação e a do desenho, o que dá uma boa aproximação do quadro inteiro. Os quadros mais pesados demoram mais que isso.</p>
+  <p style="margin-top:22px"><strong>Meça no seu aparelho.</strong> O teste usa 1.000 zumbis e leva cerca de meio minuto em um computador comum. Deixe a aba visível até o fim e compare só o tempo de desenho (<code>desenhar_ms</code>), porque aqui o relógio do navegador é impreciso para a simulação: <span id="medir"></span></p>
+  <details><summary>Ver todos os números, com e sem SIMD</summary>
+    <div class="scroll" tabindex="0"><table id="tab"></table></div>
+  </details>
+</section>
+
+<section class="pedra">
+  <h2>As quatro linguagens</h2>
+  <p style="margin:12px 0 32px">Os trechos de código fazem a mesma coisa em cada versão: sortear o próximo número aleatório do jogo.</p>
+
+  <div class="ling"><div>
+    <h3>C</h3>
+    <p>Criada no começo dos anos 1970, ainda é a base de sistemas operacionais e de muitos programas. Traduz quase direto para o que o processador faz e deixa a memória por conta de quem programa.</p>
+    <p>O preço é a segurança: se o código ler fora de uma lista, C não avisa. Por isso, os testes desta versão rodam com verificadores extras. No jogo, a partida inteira fica em memória de tamanho fixo.</p>
+    <div class="n"><div><b>0,86 a 0,92</b><span>do tempo de Rust na simulação</span></div><div><b>0,92 a 1,01</b><span>no desenho</span></div><div><b>18 KB</b><span>de programa, o menor</span></div></div>
+  </div><pre tabindex="0"><code>static inline uint32_t pcg32_proximo(Pcg32 *g) {
+    uint64_t antigo = g->estado;
+    g->estado = antigo * PCG32_MULTIPLICADOR + PCG32_INCREMENTO;
+    uint32_t misturado = (uint32_t)(((antigo >> 18) ^ antigo) >> 27);
+    uint32_t rotacao = (uint32_t)(antigo >> 59);
+    return (misturado >> rotacao) | (misturado &lt;&lt; (-rotacao &amp; 31));
+}</code></pre></div>
+
+  <div class="ling"><div>
+    <h3>Rust</h3>
+    <p>Chegou à versão 1.0 em 2015. Busca a velocidade de C sem os erros de memória dela: cada dado tem um dono, e o compilador recusa o programa se alguém puder usar um dado que já não existe.</p>
+    <p>É a referência do projeto, então as outras são medidas em relação a ela. Rust confere os limites das listas enquanto roda. Isso custa parte da distância para C.</p>
+    <div class="n"><div><b>1</b><span>referência nas duas tarefas</span></div><div><b>46 KB</b><span>de programa</span></div></div>
+  </div><pre tabindex="0"><code>pub fn proximo(&amp;mut self) -> u32 {
+    let antigo = self.estado;
+    self.estado = antigo.wrapping_mul(MULTIPLICADOR).wrapping_add(INCREMENTO);
+    let misturado = (((antigo >> 18) ^ antigo) >> 27) as u32;
+    let rotacao = (antigo >> 59) as u32;
+    misturado.rotate_right(rotacao)
+}</code></pre></div>
+
+  <div class="ling"><div>
+    <h3>Blood</h3>
+    <p>É a novata: foi <a href="https://flaviocopes.com/blood/">anunciada em 22 de dezembro de 2026</a> pela Anomaly. Lembra Rust, com donos para os dados e sem coletor de lixo, mas com uma escrita mais curta. As funções também declaram de quais serviços dependem, como arquivos ou relógio, o que facilita os testes.</p>
+    <p>Ainda é <em>pre-alpha</em>: o <a href="https://github.com/anomalyco/blood">próprio projeto</a> avisa que ela vai mudar muito e não deve ir para produção. No jogo, faltaram variáveis globais e foi preciso contornar isso. Mesmo assim, quase empatou com Rust na simulação.</p>
+    <div class="n"><div><b>1,01 a 1,04</b><span>do tempo de Rust na simulação</span></div><div><b>1,07 a 1,13</b><span>no desenho</span></div><div><b>67 KB</b><span>de programa</span></div></div>
+  </div><pre tabindex="0"><code>pub fn Pcg32.proximo(mut g: Pcg32) -> u32 {
+    let antigo = g.estado
+    g.estado = antigo.wrapping_mul(MULTIPLICADOR).wrapping_add(INCREMENTO)
+    let misturado = (((antigo >> 18) ^ antigo) >> 27).to_u32()
+    misturado.rotate_right((antigo >> 59).to_u32())
+}</code></pre></div>
+
+  <div class="ling"><div>
+    <h3>JavaScript</h3>
+    <p>Nasceu em 1995 e é a linguagem que todo navegador já entende. Não precisa ser compilada antes: o navegador traduz e otimiza o código enquanto ele roda, e um coletor de lixo cuida da memória.</p>
+    <p>É a única das quatro que não vira WebAssembly. Seus números têm 64 bits, então cada conta precisa ser arredondada para 32 para dar o mesmo resultado. Sem isso, a simulação ficou mais de 10% mais rápida, mas a partida deixou de ser idêntica. Também falta um inteiro rápido de 64 bits, e por isso o trecho do sorteio ficou mais longo.</p>
+    <div class="n"><div><b>1,53 a 1,67</b><span>do tempo de Rust na simulação</span></div><div><b>1,61 a 1,77</b><span>no desenho</span></div></div>
+  </div><pre tabindex="0"><code>proximo() {
+  const alto = this.alto, baixo = this.baixo;
+  // estado = estado * MULTIPLICADOR + INCREMENTO, com volta em 64 bits.
+  this.alto = (produtoAlto(baixo, MULT_BAIXO)
+    + Math.imul(baixo, MULT_ALTO) + Math.imul(alto, MULT_BAIXO)) >>> 0;
+  this.baixo = Math.imul(baixo, MULT_BAIXO) >>> 0;
+  this.#somar(INCREMENTO);
+  // ((antigo >> 18) ^ antigo) >> 27, só os 32 bits baixos.
+  const xAlto = (alto >>> 18) ^ alto;
+  const xBaixo = ((alto &lt;&lt; 14) | (baixo >>> 18)) ^ baixo;
+  const misturado = (xAlto &lt;&lt; 5) | (xBaixo >>> 27);
+  const rotacao = alto >>> 27;
+  return ((misturado >>> rotacao) | (misturado &lt;&lt; (-rotacao &amp; 31))) >>> 0;
+}</code></pre></div>
+</section>
+
+<section>
+  <h2>Os termos, em palavras simples</h2>
+  <dl>
+    <div><dt>WebAssembly</dt><dd>Um formato de programa que o navegador executa quase na velocidade do computador. C, Rust e Blood são convertidas para ele. A sigla é WASM.</dd></div>
+    <div><dt>SIMD</dt><dd>Uma instrução que faz a mesma conta em vários números de uma vez, como carimbar quatro folhas juntas. Ajuda mais no desenho: ele ficou de 12% a 18% mais rápido com 1.000 zumbis, e só de 2% a 6% com 50.000. Como JavaScript não tem SIMD, o gráfico compara todas sem ele.</dd></div>
+    <div><dt>Milissegundo e quadro</dt><dd>Um quadro é uma imagem do jogo. A 60 por segundo, sobra 1/60 de segundo para cada um, ou 16,7 milésimos.</dd></div>
+    <div><dt>Mediana</dt><dd>O valor do meio depois de ordenar os 3.600 tempos medidos. Uma travada isolada quase não a altera.</dd></div>
+    <div><dt>Semente</dt><dd>O número que dá início aos sorteios. Com a mesma semente, os zumbis nascem sempre nos mesmos lugares.</dd></div>
+    <div><dt>Hash</dt><dd>Um código curto calculado a partir de todo o estado do jogo. Se um único zumbi estiver fora do lugar, o código muda.</dd></div>
+    <div><dt>Coletor de lixo</dt><dd>Um ajudante que procura e libera a memória que o programa não usa mais. É cômodo, mas pode causar pequenas pausas.</dd></div>
+    <div><dt>Estouro de inteiros</dt><dd>O que acontece quando uma conta passa do maior número que cabe no espaço reservado. Blood confere as contas comuns e interrompe o programa se uma estourar. C e Rust otimizado não conferem.</dd></div>
+  </dl>
+</section>
+
+<section class="lim duas">
+  <div>
+    <h2>O que dá para concluir</h2>
+    <ul>
+      <li>C foi de 8% a 14% mais rápida que Rust na simulação, mas quase empatou com Rust no desenho.</li>
+      <li>Blood chegou perto de Rust, mesmo sendo uma linguagem recém-lançada.</li>
+      <li>JavaScript foi a mais lenta em todas as medidas, mas ainda roda bem com 1.000 zumbis.</li>
+    </ul>
+  </div>
+  <div>
+    <h2>O que não dá</h2>
+    <ul>
+      <li>Os números valem para uma máquina virtual na nuvem, com Chrome 159. O mesmo código fora do navegador pode dar outra ordem.</li>
+      <li>Foram só duas rodadas. Entre elas, a mediana mudou até 5% na maior parte dos casos e 14% no pior, sempre no desenho. Ignore diferenças pequenas.</li>
+      <li>A vantagem de C não é só da linguagem. A forma de um laço e a conferência de limites explicam cerca de 80% dela. Só com o laço mudado, Rust ficou cerca de 7% mais rápida.</li>
+      <li>Este é um só jogo. Outro tipo de programa pode dar outra ordem.</li>
+    </ul>
+  </div>
+</section>
+
+<footer><p>Medições de 28 de dezembro de 2026, com Rust 1.100.1, Clang 18.1.3 e Blood 0.0.25. Os comandos das partidas foram gerados por script, não por uma pessoa jogando. Na cena de 10.000 zumbis, o jogador é invencível e os mortos são repostos. Tamanhos do programa em milhares de bytes, sem SIMD. As gravações de Blood foram feitas com SIMD, e o jogo desta página roda sem. A imagem é a mesma. O código das quatro versões foi escrito por uma IA (Claude); um especialista em cada linguagem poderia chegar a outros tempos.</p></footer>
+
+<script>
+{
+const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
+const L=[['c','C'],['rust','Rust'],['blood','Blood'],['javascript','JavaScript']];
+const f=(n,d=1)=>n.toLocaleString('pt-BR',{minimumFractionDigits:d,maximumFractionDigits:d});
+
+// Jogo: só carrega quando a pessoa pede, porque a arte é grande.
+let lingua='c',aberto=false;
+$('#escolha').innerHTML=L.map(([id,n])=>`<button class="lng" id="l-${id}" data-l="${id}">${n}</button>`).join('');
+$('#medir').innerHTML=L.map(([id,n])=>`<a href="jogo/?versao=${id}&bench=1000&seed=42">${n}</a>`).join(', ')+'.';
+function abrir(){
+  const q=document.createElement('iframe');q.title='Jogo de zumbis';q.src=`jogo/?versao=${lingua}`;
+  q.onload=()=>q.contentWindow.focus();
+  $('#palco').replaceChildren(q);aberto=true;
+  // As gravações param, para não disputar o processador com o jogo.
+  if(querTocar)tocar.click();
+}
+function escolher(id){
+  lingua=id;$$('.lng').forEach(b=>b.setAttribute('aria-pressed',b.dataset.l===id));
+  $('#cheia').href=`jogo/?versao=${id}`;if(aberto)abrir();
+}
+$$('.lng').forEach(b=>b.onclick=()=>escolher(b.dataset.l));
+$('#comecar').onclick=abrir;escolher('c');
+
+// Gravações: quatro vídeos presos ao mesmo relógio, o do primeiro.
+$('#videos').innerHTML=L.map(([id,n])=>`<figure><video id="v-${id}" muted loop playsinline preload="auto" aria-label="Gravação do jogo em ${n}"></video><figcaption>${n}<button class="amp" id="amp-${id}" data-v="v-${id}" aria-label="Ampliar a gravação em ${n}">Ampliar</button></figcaption></figure>`).join('');
+const V=$$('video'),guia=V[0],tempo=$('#tempo'),tocar=$('#tocar');
+let querTocar=!matchMedia('(prefers-reduced-motion: reduce)').matches,arrastando=false;
+const rotulo=()=>{tocar.textContent=querTocar?'Pausar':'Tocar'};
+const aplicar=()=>{rotulo();for(const v of V)querTocar?v.play().catch(e=>{if(e.name==='NotAllowedError'){querTocar=false;rotulo()}}):v.pause()};
+const ir=t=>{for(const v of V)v.currentTime=t};
+function cena(c){
+  $('#aviso').textContent='';
+  V.forEach((v,i)=>{v.poster=`capa-${c}.jpg`;v.src=`${L[i][0]}-${c}.mp4`});
+  $$('.cena').forEach(b=>b.setAttribute('aria-pressed',b.dataset.c===c));
+  tempo.value=0;aplicar();
+}
+for(const v of V)v.addEventListener('error',()=>{$('#aviso').textContent='Uma das gravações não carregou. Recarregue a página para tentar de novo.'});
+setInterval(()=>{
+  if(arrastando||guia.readyState<2)return;
+  tempo.value=guia.currentTime;
+  for(const v of V.slice(1))if(v.readyState>=2&&!v.seeking&&Math.abs(v.currentTime-guia.currentTime)>.05)v.currentTime=guia.currentTime;
+},250);
+tocar.onclick=()=>{querTocar=!querTocar;aplicar();if(!querTocar)ir(guia.currentTime)};
+tempo.oninput=()=>{arrastando=true;ir(+tempo.value)};
+tempo.onchange=()=>{arrastando=false};
+$$('.cena').forEach(b=>b.onclick=()=>cena(b.dataset.c));
+$$('.amp').forEach(b=>b.onclick=()=>{const v=document.getElementById(b.dataset.v);
+  if(v.requestFullscreen)v.requestFullscreen().catch(()=>{$('#aviso').textContent='A tela cheia não está disponível aqui.'});
+  else if(v.webkitEnterFullscreen)v.webkitEnterFullscreen()});
+cena('partida');
+
+// Medianas em ms (média de duas rodadas). [simulação, desenho] sem SIMD e com SIMD.
+const D={
+  1000:{c:[.245,5.97,.242,5.19],rust:[.265,5.90,.265,5.21],blood:[.275,6.67,.275,5.46],javascript:[.443,10.43]},
+  10000:{c:[2.33,10.87,2.32,10.26],rust:[2.70,11.81,2.58,10.27],blood:[2.73,12.59,2.74,11.71],javascript:[4.12,19.01]},
+  50000:{c:[12.87,18.79,13.10,18.50],rust:[14.41,19.70,14.46,18.59],blood:[14.87,21.40,14.81,20.60],javascript:[22.30,34.59]}};
+const A={1000:'Com 1.000 zumbis, o quadro típico cabe no limite em todas, e quase todo o tempo vai para o desenho.',
+  10000:'Com 10.000 zumbis, o quadro típico só passa do limite em JavaScript. Em um teste à parte, C, Rust e Blood passaram dele em 30% a 41% dos quadros, e JavaScript em cerca de 75%.',
+  50000:'Com 50.000 zumbis, nenhuma linguagem mantém 60 quadros por segundo nesta máquina.'};
+function barras(q){
+  const max=Math.max(17.8,...L.map(([id])=>D[q][id][0]+D[q][id][1]));
+  $('#achado').textContent=A[q];
+  $('#barras').innerHTML=L.map(([id,n])=>{const[s,d]=D[q][id];
+    return `<div class="lin" tabindex="0" data-d="${n}: ${f(s,2)} ms na simulação e ${f(d,2)} ms no desenho."><b>${n}</b><div class="trilho"><i style="width:${s/max*100}%"></i><i style="width:${d/max*100}%"></i><u style="left:${16.67/max*100}%"></u></div><output>${f(s+d)} ms</output></div>`}).join('');
+  $$('.lin').forEach(l=>{for(const e of['pointerenter','focus','click'])l.addEventListener(e,()=>{$('#dica').textContent=l.dataset.d})});
+  $$('.qtd').forEach(b=>b.setAttribute('aria-pressed',b.dataset.q===String(q)));
+}
+$$('.qtd').forEach(b=>b.onclick=()=>{barras(b.dataset.q);$('#dica').textContent='Passe o mouse ou toque em uma barra para ver as duas partes.'});
+barras(10000);
+$('#tab').innerHTML='<thead><tr><th>Mediana em ms</th>'+L.map(l=>`<th>${l[1]}</th>`).join('')+L.slice(0,3).map(l=>`<th>${l[1]} com SIMD</th>`).join('')+'</tr></thead><tbody>'+
+  Object.keys(D).map(q=>['Simulação','Desenho'].map((m,k)=>`<tr><td>${m}, ${(+q).toLocaleString('pt-BR')}</td>`+L.map(([id])=>`<td>${f(D[q][id][k],2)}</td>`).join('')+L.slice(0,3).map(([id])=>`<td>${f(D[q][id][k+2],2)}</td>`).join('')+'</tr>').join('')).join('')+'</tbody>';
+}
+</script>
+</body>
+</html>

@@ -39,7 +39,7 @@ Média das medianas de duas rodadas.
 | quadrados | 50.000 | atualizar | 12,78 | 14,19 | 14,56 | 22,48 | 12,77 | 14,38 | 14,68 |
 | quadrados | 50.000 | desenhar | 0,893 | 0,915 | 1,150 | 2,178 | 0,805 | 0,573 | 1,038 |
 
-A compilação padrão é sem SIMD em C e Rust, e com SIMD em Blood. JavaScript não tem SIMD.
+Os arquivos em `web/` são todos sem SIMD. JavaScript não tem SIMD.
 
 ## Como foi medido
 
@@ -51,9 +51,27 @@ A compilação padrão é sem SIMD em C e Rust, e com SIMD em Blood. JavaScript 
   no README da pasta dela.
 - Entre as duas rodadas, a mediana mudou até 5% na maior parte dos casos e até 14% no pior,
   sempre no desenho. Ignore diferenças pequenas no desenho.
-- Blood verifica estouro de inteiros; Rust otimizado e C, não. O peso disso não foi medido.
+- Blood verifica estouro de inteiros; Rust otimizado e C, não. Em Rust, ligar a verificação mudou a
+  simulação em cerca de 1%. O peso dentro de Blood não foi medido.
 - Os números valem para esta máquina. Em outra, as proporções podem mudar.
+
+## O que as críticas mostraram
+
+Medições extras, em [medicoes/criticas/](medicoes/criticas/README.md):
+
+- **C contra Rust.** A forma de um laço e a conferência de limites, juntas, explicam cerca de 80% da
+  vantagem de C na simulação. O resto não foi explicado. Portanto, a vantagem é destas duas versões,
+  e não uma prova sobre as linguagens.
+- **JavaScript.** As regras pedem contas de 32 bits, que JavaScript precisa imitar. Sem isso, a razão
+  na simulação cai de 1,58 para 1,39, mas o hash muda.
+- **Travadas.** O p99 varia com o ambiente e não serve para ordenar as versões.
+- **60 quadros por segundo.** Com 10.000 zumbis, C, Rust e Blood passam de 16,7 ms em 30% a 41% dos
+  passos, e JavaScript em cerca de 75%.
+- **Quadro inteiro.** Com 1.000 zumbis no visual sombrio, C e Rust empatam.
+
+O código das quatro versões foi escrito por uma IA (Claude), e nenhum especialista o otimizou.
 
 Todas as medições, com p99 e máximo, estão em
 [medicoes/2026-12-28.jsonl](medicoes/2026-12-28.jsonl). Nesse arquivo, `rust`, `c` e
-`blood` são as compilações sem SIMD.
+`blood` são as compilações sem SIMD. O medidor e os arquivos medidos estão em
+[medicoes/medidor/](medicoes/medidor/).
