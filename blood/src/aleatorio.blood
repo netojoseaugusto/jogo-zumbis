@@ -1,0 +1,28 @@
+/// Gerador PCG32 (PCG-XSH-RR 64/32), seção 4 da SPEC.
+namespace zumbis
+
+priv const MULTIPLICADOR: u64 = 6364136223846793005
+priv const INCREMENTO: u64 = 109
+
+@derive(Copy)
+pub struct Pcg32 { pub estado: u64 }
+
+pub fn Pcg32.novo(semente: u32) -> Pcg32 {
+    let g = Pcg32 { estado: 0 }
+    let _ = g.proximo()
+    g.estado = g.estado.wrapping_add(semente.to_u64())
+    let _ = g.proximo()
+    g
+}
+
+pub fn Pcg32.proximo(mut g: Pcg32) -> u32 {
+    let antigo = g.estado
+    g.estado = antigo.wrapping_mul(MULTIPLICADOR).wrapping_add(INCREMENTO)
+    let misturado = (((antigo >> 18) ^ antigo) >> 27).to_u32()
+    misturado.rotate_right((antigo >> 59).to_u32())
+}
+
+/// Inteiro em 0..limite, por multiplicação e deslocamento.
+pub fn Pcg32.ate(mut g: Pcg32, limite: u32) -> u32 {
+    ((g.proximo().to_u64() * limite.to_u64()) >> 32).to_u32()
+}

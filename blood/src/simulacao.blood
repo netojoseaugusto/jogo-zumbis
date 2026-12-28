@@ -1,0 +1,353 @@
+/// Regras do jogo. Um passo equivale a 1/60 s; velocidades em pixels por passo.
+namespace zumbis
+
+pub const VELOCIDADE_JOGADOR: f32 = 2.5
+pub const DIAGONAL: f32 = 0.70710677
+pub const VIDA_INICIAL: i32 = 100
+
+pub const VELOCIDADE_ZUMBI: f32 = 1.5
+pub const DIAMETRO_ZUMBI: f32 = 16.0
+/// Fração da sobreposição corrigida por zumbi e por vizinho em cada passo.
+pub const FORCA_EMPURRAO: f32 = 0.25
+/// Limite do empurrão em cada eixo por passo.
+pub const EMPURRAO_MAXIMO: f32 = 4.0
+/// Um vizinho à frente mais perto que isto impede o zumbi de andar.
+pub const DISTANCIA_BLOQUEIO: f32 = 14.0
+/// O zumbi para de andar a esta distância do jogador.
+pub const DISTANCIA_PARADA: f32 = 16.0
+
+pub const DISTANCIA_CONTATO: f32 = 18.0
+pub const DANO_CONTATO: i32 = 10
+pub const PASSOS_INVULNERAVEL: u32 = 30
+
+pub const ALCANCE_ARMA: f32 = 320.0
+pub const PASSOS_RECARGA: u32 = 10
+pub const VELOCIDADE_TIRO: f32 = 10.0
+pub const PASSOS_TIRO: u32 = 40
+pub const DISTANCIA_ACERTO: f32 = 11.0
+pub const PONTOS_POR_ZUMBI: u32 = 10
+
+pub const PASSOS_POR_ONDA: u32 = 1800
+pub const PASSOS_ENTRE_GRUPOS: u32 = 30
+pub const MAXIMO_ZUMBIS_JOGO: u64 = 5000
+pub const RAIO_MIN_JOGO: i32 = 560
+pub const RAIO_MAX_JOGO: i32 = 640
+
+pub const MAXIMO_ZUMBIS_TESTE: u32 = 100000
+pub const RAIO_MIN_TESTE: i32 = 160
+
+pub const CIMA: u32 = 1
+pub const BAIXO: u32 = 2
+pub const ESQUERDA: u32 = 4
+pub const DIREITA: u32 = 8
+
+@derive(Copy, Eq)
+pub enum Modo { Jogo, Teste }
+
+@derive(Copy)
+pub struct Zumbi {
+    pub x: f32
+    pub y: f32
+    /// Verdadeiro apenas entre o acerto e o fim do mesmo passo.
+    pub morto: bool = false
+}
+
+@derive(Copy)
+pub struct Tiro {
+    pub x: f32
+    pub y: f32
+    pub vx: f32
+    pub vy: f32
+    pub passos: u32
+}
+
+@derive(Copy)
+pub struct Ponto {
+    pub x: f32
+    pub y: f32
+}
+
+pub struct Jogo {
+    pub modo: Modo
+    pub passos: u32 = 0
+    pub fim: bool = false
+    pub vida: i32 = VIDA_INICIAL
+    pub pontos: u32 = 0
+    pub recarga: u32 = 0
+    pub invulneravel: u32 = 0
+    pub x: f32 = 0.0
+    pub y: f32 = 0.0
+    pub sorteio: Pcg32
+    pub zumbis: Vec<Zumbi> = []
+    pub tiros: Vec<Tiro> = []
+    /// Índices (na lista antes da retirada) dos zumbis mortos no último passo.
+    /// Só o desenho usa este campo e o próximo; eles não entram no hash.
+    pub mortos: Vec<u32> = []
+    /// Direção do último disparo.
+    pub mira: Ponto = Ponto { x: 0.0, y: 1.0 }
+    raio_min: i32
+    raio_max: i32
+    grade: Grade
+    /// Posições calculadas em `mover_zumbis`, aplicadas só no final da fase.
+    novas: Vec<Ponto> = []
+}
+
+pub fn Jogo.novo(semente: u32, modo: Modo, pedida: u32) -> Jogo {
+    let quantidade = std.num.clamp(pedida, 1, MAXIMO_ZUMBIS_TESTE)
+    let jogo = Jogo {
+        modo
+        sorteio: Pcg32.novo(semente)
+        raio_min: RAIO_MIN_JOGO
+        raio_max: RAIO_MAX_JOGO
+        grade: Grade.nova()
+    }
+    if modo == .Teste {
+        // A área cresce com a quantidade, mantendo a densidade inicial.
+        jogo.raio_min = RAIO_MIN_TESTE
+        jogo.raio_max = RAIO_MIN_TESTE + (quantidade * 200).isqrt().to_i32()
+        for _ in 0..quantidade {
+            let z = jogo.sortear_zumbi()
+            jogo.zumbis.push(z)
+        }
+    }
+    jogo
+}
+
+pub fn Jogo.onda(j: Jogo) -> u32 { 1 + j.passos / PASSOS_POR_ONDA }
+
+/// Avança um passo. A ordem das fases faz parte da especificação.
+pub fn Jogo.atualizar(mut j: Jogo, entrada: u32) {
+    j.mortos.clear()
+    if j.fim { return }
+    j.mover_jogador(entrada)
+    j.criar_onda()
+    j.grade.montar(j.zumbis)
+    j.atirar()
+    j.mover_tiros()
+    j.causar_dano()
+    j.mover_zumbis()
+    j.retirar_mortos()
+    j.passos += 1
+}
+
+priv fn ligado(entrada: u32, bit: u32) -> f32 { if (entrada & bit) != 0 { 1.0 } else { 0.0 } }
+
+priv fn Jogo.mover_jogador(mut j: Jogo, entrada: u32) {
+    let dx = ligado(entrada, DIREITA) - ligado(entrada, ESQUERDA)
+    let dy = ligado(entrada, BAIXO) - ligado(entrada, CIMA)
+    let passo = VELOCIDADE_JOGADOR
+    if dx != 0.0 && dy != 0.0 { passo = passo * DIAGONAL }
+    j.x = j.x + dx * passo
+    j.y = j.y + dy * passo
+}
+
+priv fn Jogo.criar_onda(mut j: Jogo) {
+    if j.modo == .Teste || j.passos % PASSOS_ENTRE_GRUPOS != 0 { return }
+    for _ in 0..j.onda() {
+        if j.zumbis.len() < MAXIMO_ZUMBIS_JOGO {
+            let z = j.sortear_zumbi()
+            j.zumbis.push(z)
+        }
+    }
+}
+
+/// Sorteia pontos inteiros num quadrado até um deles cair no anel em volta do
+/// jogador. Dispensa seno e cosseno.
+priv fn Jogo.sortear_zumbi(mut j: Jogo) -> Zumbi {
+    let lado = (2 * j.raio_max + 1).to_u32()
+    while true {
+        let dx = j.sorteio.ate(lado).to_i32() - j.raio_max
+        let dy = j.sorteio.ate(lado).to_i32() - j.raio_max
+        let d2 = dx * dx + dy * dy
+        if d2 >= j.raio_min * j.raio_min && d2 <= j.raio_max * j.raio_max {
+            return Zumbi { x: j.x + dx.to_f32(), y: j.y + dy.to_f32() }
+        }
+    }
+    Zumbi { x: 0.0, y: 0.0 }
+}
+
+priv fn Jogo.atirar(mut j: Jogo) {
+    if j.recarga > 0 { j.recarga -= 1 }
+    if j.recarga > 0 { return }
+    let .Some(alvo) = j.grade.mais_proximo(j.zumbis, j.x, j.y, ALCANCE_ARMA) else { return }
+    let dx = j.zumbis[alvo].x - j.x
+    let dy = j.zumbis[alvo].y - j.y
+    let d2 = dx * dx + dy * dy
+    let v = Ponto { x: VELOCIDADE_TIRO, y: 0.0 }
+    if d2 > 0.0 {
+        let d = d2.sqrt()
+        v = Ponto { x: dx / d * VELOCIDADE_TIRO, y: dy / d * VELOCIDADE_TIRO }
+    }
+    j.tiros.push(Tiro { x: j.x, y: j.y, vx: v.x, vy: v.y, passos: PASSOS_TIRO })
+    j.mira = v
+    j.recarga = PASSOS_RECARGA
+}
+
+/// Move os tiros e mantém, na mesma ordem, os que continuam no ar.
+priv fn Jogo.mover_tiros(mut j: Jogo) {
+    let mantidos: u64 = 0
+    for i in 0..j.tiros.len() {
+        let t: Tiro = j.tiros[i]
+        t.x = t.x + t.vx
+        t.y = t.y + t.vy
+        t.passos -= 1
+        if j.grade.mais_proximo(j.zumbis, t.x, t.y, DISTANCIA_ACERTO) is .Some(alvo) {
+            j.zumbis[alvo].morto = true
+            j.pontos += PONTOS_POR_ZUMBI
+        } else if t.passos > 0 {
+            j.tiros[mantidos] = t
+            mantidos += 1
+        }
+    }
+    j.tiros.truncate(mantidos)
+}
+
+priv fn Jogo.causar_dano(mut j: Jogo) {
+    if j.invulneravel > 0 { j.invulneravel -= 1 }
+    if j.invulneravel > 0 { return }
+    if j.grade.mais_proximo(j.zumbis, j.x, j.y, DISTANCIA_CONTATO).is_some() {
+        j.invulneravel = PASSOS_INVULNERAVEL
+        if j.modo == .Jogo {
+            j.vida -= DANO_CONTATO
+            j.fim = j.vida <= 0
+        }
+    }
+}
+
+/// Todos leem as posições do início da fase; as novas entram só no final.
+priv fn Jogo.mover_zumbis(mut j: Jogo) {
+    j.novas.clear()
+    for i in 0..j.zumbis.len() {
+        let z: Zumbi = j.zumbis[i]
+        let dx = j.x - z.x
+        let dy = j.y - z.y
+        let d2 = dx * dx + dy * dy
+        let viz = examinar_vizinhos(j.grade, j.zumbis, i, dx, dy)
+        let nx = z.x + viz.ex
+        let ny = z.y + viz.ey
+        if !viz.bloqueado && d2 >= DISTANCIA_PARADA * DISTANCIA_PARADA {
+            let d = d2.sqrt()
+            nx = nx + dx / d * VELOCIDADE_ZUMBI
+            ny = ny + dy / d * VELOCIDADE_ZUMBI
+        }
+        j.novas.push(Ponto { x: nx, y: ny })
+    }
+    for i in 0..j.novas.len() {
+        j.zumbis[i].x = j.novas[i].x
+        j.zumbis[i].y = j.novas[i].y
+    }
+}
+
+priv fn Jogo.retirar_mortos(mut j: Jogo) {
+    for i in 0..j.zumbis.len() {
+        if j.zumbis[i].morto { j.mortos.push(i.to_u32()) }
+    }
+    if j.mortos.is_empty() { return }
+    match j.modo {
+        .Jogo => j.zumbis.retain { z => !z.morto }
+        .Teste => {
+            for k in 0..j.mortos.len() {
+                let novo = j.sortear_zumbi()
+                j.zumbis[j.mortos[k].to_u64()] = novo
+            }
+        }
+    }
+}
+
+@derive(Copy)
+pub struct Vizinhos {
+    /// Soma dos empurrões recebidos, já limitada.
+    pub ex: f32
+    pub ey: f32
+    /// Há alguém logo à frente. Quem está bloqueado espera em vez de andar.
+    pub bloqueado: bool
+}
+
+@inline
+priv fn limitar(v: f32) -> f32 {
+    if v < -EMPURRAO_MAXIMO { -EMPURRAO_MAXIMO } else if v > EMPURRAO_MAXIMO { EMPURRAO_MAXIMO } else { v }
+}
+
+/// Examina os vizinhos sobrepostos ao zumbi `i`, que quer andar na direção
+/// (alvo_x, alvo_y). A ordem de visita faz parte da especificação.
+pub fn examinar_vizinhos(grade: Grade, zumbis: [Zumbi], i: u64, alvo_x: f32, alvo_y: f32) -> Vizinhos {
+    let x = zumbis[i].x
+    let y = zumbis[i].y
+    let cx = celula(x)
+    let cy = celula(y)
+    let ex: f32 = 0.0
+    let ey: f32 = 0.0
+    let bloqueado = false
+    for gy in cy - 1..=cy + 1 {
+        for gx in cx - 1..=cx + 1 {
+            for item in grade.itens_da_celula(gx, gy) {
+                let j = item.to_u64()
+                if j == i { continue }
+                let dx = x - zumbis[j].x
+                let dy = y - zumbis[j].y
+                let d2 = dx * dx + dy * dy
+                if d2 >= DIAMETRO_ZUMBI * DIAMETRO_ZUMBI { continue }
+                // (dx, dy) aponta do vizinho para `i`: produto negativo = à frente.
+                if d2 < DISTANCIA_BLOQUEIO * DISTANCIA_BLOQUEIO && dx * alvo_x + dy * alvo_y < 0.0 {
+                    bloqueado = true
+                }
+                if d2 > 0.0 {
+                    let d = d2.sqrt()
+                    let f = (DIAMETRO_ZUMBI - d) * FORCA_EMPURRAO / d
+                    ex = ex + dx * f
+                    ey = ey + dy * f
+                } else if i < j {
+                    // Mesma posição: o de menor índice vai para a esquerda.
+                    ex = ex - DIAMETRO_ZUMBI * FORCA_EMPURRAO
+                } else {
+                    ex = ex + DIAMETRO_ZUMBI * FORCA_EMPURRAO
+                }
+            }
+        }
+    }
+    Vizinhos { ex: limitar(ex), ey: limitar(ey), bloqueado }
+}
+
+/// FNV-1a de 32 bits.
+@derive(Copy)
+priv struct Fnv { h: u32 }
+
+@inline
+priv fn Fnv.u32(mut f: Fnv, v: u32) {
+    f.h = (f.h ^ (v & 255)).wrapping_mul(16777619)
+    f.h = (f.h ^ ((v >> 8) & 255)).wrapping_mul(16777619)
+    f.h = (f.h ^ ((v >> 16) & 255)).wrapping_mul(16777619)
+    f.h = (f.h ^ (v >> 24)).wrapping_mul(16777619)
+}
+
+@inline
+priv fn Fnv.f32(mut f: Fnv, v: f32) { f.u32(v.to_bits()) }
+
+/// Hash de todo o estado que influencia os próximos passos, seção 9 da SPEC.
+pub fn Jogo.hash(j: Jogo) -> u32 {
+    let h = Fnv { h: 2166136261 }
+    h.u32(j.passos)
+    h.u32(if j.fim { 1 } else { 0 })
+    h.u32(j.vida.to_u32())
+    h.u32(j.pontos)
+    h.u32(j.recarga)
+    h.u32(j.invulneravel)
+    h.f32(j.x)
+    h.f32(j.y)
+    h.u32(j.sorteio.estado.to_u32())
+    h.u32((j.sorteio.estado >> 32).to_u32())
+    h.u32(j.zumbis.len().to_u32())
+    for z in j.zumbis {
+        h.f32(z.x)
+        h.f32(z.y)
+    }
+    h.u32(j.tiros.len().to_u32())
+    for t in j.tiros {
+        h.f32(t.x)
+        h.f32(t.y)
+        h.f32(t.vx)
+        h.f32(t.vy)
+        h.u32(t.passos)
+    }
+    h.h
+}

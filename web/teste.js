@@ -20,7 +20,7 @@ function resolucaoRelogio() {
   return Number(menor.toFixed(4));
 }
 
-export async function testar(wasm, visual, mostrar, textos, painel) {
+export async function testar(wasm, versao, arquivo, visual, mostrar, textos, painel) {
   const url = new URLSearchParams(location.search);
   const zumbis = Number(url.get("bench")) >>> 0;
   const semente = Number(url.get("seed") ?? 42) >>> 0;
@@ -28,7 +28,7 @@ export async function testar(wasm, visual, mostrar, textos, painel) {
   const entradas = new Uint8Array(await resposta.arrayBuffer());
   const total = AQUECIMENTO + MEDIDOS;
   if (!resposta.ok || entradas.length < total) throw new Error("entradas.bin inválido");
-  const tamanho = (await (await fetch("jogo.wasm")).arrayBuffer()).byteLength;
+  const tamanho = (await (await fetch(arquivo)).arrayBuffer()).byteLength;
 
   const atualizar = new Float64Array(MEDIDOS), desenhar = new Float64Array(MEDIDOS);
   wasm.iniciar(semente, 1, zumbis);
@@ -56,6 +56,7 @@ export async function testar(wasm, visual, mostrar, textos, painel) {
   }
 
   const resultado = {
+    versao,
     zumbis: wasm.quantidade_zumbis(),
     semente,
     visual,

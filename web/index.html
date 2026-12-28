@@ -45,7 +45,10 @@ const textos = document.getElementById("textos");
 const painel = document.getElementById("painel");
 const ctx = canvas.getContext("2d", { alpha: false });
 
-const resposta = await fetch("jogo.wasm");
+// A versão em Rust é a padrão; ?versao=blood abre a versão em Blood.
+const versao = new URLSearchParams(location.search).get("versao") === "blood" ? "blood" : "rust";
+const arquivo = versao === "blood" ? "jogo-blood.wasm" : "jogo.wasm";
+const resposta = await fetch(arquivo);
 const { instance } = await WebAssembly.instantiate(await resposta.arrayBuffer());
 const wasm = instance.exports;
 
@@ -147,7 +150,7 @@ function jogar() {
 
 if (new URLSearchParams(location.search).has("bench")) {
   const { testar } = await import("./teste.js");
-  await testar(wasm, visual, mostrar, textos, painel);
+  await testar(wasm, versao, arquivo, visual, mostrar, textos, painel);
 } else {
   jogar();
 }

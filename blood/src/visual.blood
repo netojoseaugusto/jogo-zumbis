@@ -1,0 +1,663 @@
+/// Visual sombrio (VISUAL.md): cena com câmera inclinada, montada com os sprites
+/// de arte.bin. Só lê a simulação, nunca a altera.
+namespace zumbis
+
+pub const ZOOM_X: f32 = 1.75
+pub const ZOOM_Y: f32 = 1.225
+priv const CHAO_L: u64 = 1024
+priv const CHAO_A: u64 = 512
+
+priv const DIRECOES: u64 = 16
+priv const QUADROS: u64 = 18
+priv const Q_ATAQUE: u64 = 8
+priv const Q_QUEDA: u64 = 12
+priv const HEROI: u64 = 576
+priv const POCAS: u64 = 864
+priv const TOTAL_SPRITES: u64 = 872
+priv const PALETA_HEROI: u64 = 4
+priv const PALETA_ENFEITE: u64 = 5
+priv const TOTAL_PALETAS: u64 = 6
+
+/// Distância percorrida em um ciclo de caminhada.
+priv const CICLO_ZUMBI: f32 = 40.0
+priv const CICLO_HEROI: f32 = 52.0
+priv const QUADROS_POR_PIXEL_ZUMBI: f32 = 8.0 / CICLO_ZUMBI
+priv const QUADROS_POR_PIXEL_HEROI: f32 = 8.0 / CICLO_HEROI
+priv const DISTANCIA_ATAQUE: f32 = 34.0
+priv const PASSOS_POR_QUADRO_QUEDA: u32 = 4
+priv const DURACAO_CORPO: u32 = 900
+priv const PASSOS_SUMINDO: u32 = 128
+priv const MAXIMO_CORPOS: u64 = 400
+priv const GOTAS_POR_MORTE: u32 = 10
+/// Altura do tiro na tela, acima do ponto no chão.
+priv const ALTURA_TIRO: i32 = 37
+priv const LADO_ENFEITE_X: i32 = 192
+priv const LADO_ENFEITE_Y: i32 = 134
+priv const FOLGA: i32 = 90
+priv const NENHUM: u32 = 0xFFFFFFFF
+
+@derive(Copy)
+priv struct Sprite {
+    /// Posição da primeira linha na tabela de linhas.
+    linha: u32
+    ox: i32
+    oy: i32
+    largura: i32
+    altura: i32
+}
+
+/// Trecho visível de uma linha de um sprite.
+@derive(Copy)
+priv struct Linha {
+    pixel: u32
+    x: i32
+    quantidade: i32
+}
+
+pub struct Arte {
+    paletas: Vec<u32> = []
+    chao: Vec<u32> = []
+    sprites: Vec<Sprite> = []
+    linhas: Vec<Linha> = []
+    /// Dois bytes por pixel: índice de cor e opacidade.
+    pixels: Vec<u8> = []
+}
+
+@inline
+priv fn u32_em(b: [u8], p: u64) -> u32 {
+    b[p].to_u32() | (b[p + 1].to_u32() << 8) | (b[p + 2].to_u32() << 16) | (b[p + 3].to_u32() << 24)
+}
+
+@inline
+priv fn i16_em(b: [u8], p: u64) -> i32 { (b[p].to_u16() | (b[p + 1].to_u16() << 8)).to_i16().to_i32() }
+
+/// Lê o arquivo; devolve .None se o formato não conferir.
+pub fn Arte.ler(b: [u8]) -> Option<Arte> {
+    let fixo = 12 + TOTAL_PALETAS * 1024 + CHAO_L * CHAO_A * 3 + TOTAL_SPRITES * 12
+    if b.len() < fixo { return .None }
+    // "ARTE" em little-endian.
+    if u32_em(b, 0) != 0x45545241 { return .None }
+    if u32_em(b, 4).to_u64() != TOTAL_PALETAS || u32_em(b, 8).to_u64() != TOTAL_SPRITES { return .None }
+    let arte = Arte {}
+    let p: u64 = 12
+    for _ in 0..TOTAL_PALETAS * 256 {
+        arte.paletas.push(u32_em(b, p))
+        p += 4
+    }
+    for _ in 0..CHAO_L * CHAO_A {
+        arte.chao.push(0xFF000000 | b[p].to_u32() | (b[p + 1].to_u32() << 8) | (b[p + 2].to_u32() << 16))
+        p += 3
+    }
+    let total_linhas: u64 = 0
+    for _ in 0..TOTAL_SPRITES {
+        let s = Sprite {
+            linha: u32_em(b, p)
+            ox: i16_em(b, p + 4)
+            oy: i16_em(b, p + 6)
+            largura: i16_em(b, p + 8)
+            altura: i16_em(b, p + 10)
+        }
+        if s.altura < 0 { return .None }
+        total_linhas = s.linha.to_u64() + s.altura.to_u64()
+        arte.sprites.push(s)
+        p += 12
+    }
+    if total_linhas == 0 || b.len() - p < total_linhas * 8 { return .None }
+    let fim: u64 = 0
+    for _ in 0..total_linhas {
+        let l = Linha { pixel: u32_em(b, p), x: i16_em(b, p + 4), quantidade: i16_em(b, p + 6) }
+        if l.quantidade < 0 { return .None }
+        fim = l.pixel.to_u64() + l.quantidade.to_u64()
+        arte.linhas.push(l)
+        p += 8
+    }
+    if fim * 2 != b.len() - p { return .None }
+    arte.pixels = b[p..b.len()].to_vec()
+    .Some(move arte)
+}
+
+/// Aparência de um zumbi, na mesma posição da lista da simulação.
+@derive(Copy)
+priv struct Corpo {
+    x: f32 = 0.0
+    y: f32 = 0.0
+    fase: f32 = 0.0
+    dir: u8 = 4
+    /// Dois modelos vezes quatro paletas.
+    tipo: u8 = 0
+}
+
+@derive(Copy)
+priv struct Cadaver {
+    x: f32
+    y: f32
+    dir: u8
+    tipo: u8
+    poca: u8
+    idade: u32
+}
+
+@derive(Copy)
+priv struct Gota {
+    x: f32
+    y: f32
+    z: f32
+    vx: f32
+    vy: f32
+    vz: f32
+}
+
+pub struct Visual {
+    arte: Arte
+    /// Fator de luz por pixel e canal; 128 = cor original.
+    luz: Vec<[u8; 4]>
+    sorteio: Pcg32
+    relogio: u32 = 0
+    corpos: Vec<Corpo> = []
+    cadaveres: Vec<Cadaver> = []
+    gotas: Vec<Gota> = []
+    heroi: Corpo = Corpo {}
+    heroi_andando: bool = false
+    desde_tiro: u32 = 1000
+    desde_fim: u32 = 0
+    /// Ordenação por linha da tela: primeiro de cada linha e próximo de cada um.
+    primeiro: Vec<u32> = []
+    proximo: Vec<u32> = []
+}
+
+/// Direção de 0 a 15, em sentido horário na tela, a partir da direita.
+priv fn direcao(dx: f32, dy: f32) -> u8 {
+    let ax = dx.abs()
+    let ay = dy.abs()
+    // Tangentes de 11,25, 33,75, 56,25 e 78,75 graus.
+    let s: u8 = if ay < ax * 0.19891237 {
+        0
+    } else if ay < ax * 0.6681786 {
+        1
+    } else if ay < ax * 1.4966058 {
+        2
+    } else if ay < ax * 5.0273395 {
+        3
+    } else {
+        4
+    }
+    if dx < 0.0 { s = 8 - s }
+    if dy < 0.0 { s = (16 - s) & 15 }
+    s
+}
+
+/// Quanto falta girar de `atual` até `alvo`, de 0 a 15.
+@inline
+priv fn falta_girar(atual: u8, alvo: u8) -> u8 { (alvo + 16 - atual) & 15 }
+
+/// Gira um passo de `atual` para `alvo` pelo lado mais curto.
+priv fn girar(atual: u8, alvo: u8) -> u8 {
+    let falta = falta_girar(atual, alvo)
+    if falta == 0 { atual } else if falta <= 8 { (atual + 1) & 15 } else { (atual + 15) & 15 }
+}
+
+pub fn Visual.novo(move arte: Arte) -> Visual {
+    Visual { arte: move arte, luz: mapa_de_luz(), sorteio: Pcg32.novo(0) }
+}
+
+/// Chamado a cada `iniciar`.
+pub fn Visual.reiniciar(mut v: Visual) {
+    v.sorteio = Pcg32.novo(0)
+    v.relogio = 0
+    v.corpos.clear()
+    v.cadaveres.clear()
+    v.gotas.clear()
+    v.heroi = Corpo {}
+    v.heroi_andando = false
+    v.desde_tiro = 1000
+    v.desde_fim = 0
+}
+
+priv fn Visual.novo_corpo(mut v: Visual, jogo: Jogo, z: Zumbi) -> Corpo {
+    let sorteado = v.sorteio.proximo()
+    Corpo {
+        x: z.x
+        y: z.y
+        fase: ((sorteado >> 8) & 31).to_f32()
+        dir: direcao(jogo.x - z.x, jogo.y - z.y)
+        tipo: (sorteado & 7).to_u8()
+    }
+}
+
+/// Avança as animações. Deve ser chamado uma vez depois de cada passo.
+pub fn Visual.animar(mut v: Visual, jogo: Jogo) {
+    v.relogio += 1
+    v.acompanhar_lista(jogo)
+    for i in 0..v.corpos.len() {
+        let z: Zumbi = jogo.zumbis[i]
+        let c: Corpo = v.corpos[i]
+        if (v.relogio + i.to_u32()) % 3 == 0 {
+            c.dir = girar(c.dir, direcao(jogo.x - z.x, jogo.y - z.y))
+        }
+        // As pernas acompanham o quanto ele realmente se moveu.
+        c.fase = c.fase + std.f32.max((z.x - c.x).abs(), (z.y - c.y).abs())
+        if c.fase >= CICLO_ZUMBI { c.fase = c.fase - CICLO_ZUMBI }
+        c.x = z.x
+        c.y = z.y
+        v.corpos[i] = c
+    }
+    for c in mut v.cadaveres { c.idade += 1 }
+    v.cadaveres.retain { c => c.idade < DURACAO_CORPO }
+    for g in mut v.gotas {
+        g.x = g.x + g.vx
+        g.y = g.y + g.vy
+        g.z = g.z + g.vz
+        g.vz = g.vz - 0.25
+    }
+    v.gotas.retain { g => g.z > 0.0 }
+    v.animar_heroi(jogo)
+}
+
+/// Repete na lista de corpos as mesmas entradas e saídas da simulação.
+priv fn Visual.acompanhar_lista(mut v: Visual, jogo: Jogo) {
+    let retirados: u64 = if jogo.modo == .Jogo { jogo.mortos.len() } else { 0 }
+    // Os novos entram no fim, antes da retirada dos mortos. Quem é novo nasce
+    // longe dos tiros, então nunca morre no mesmo passo.
+    for i in v.corpos.len()..jogo.zumbis.len() + retirados {
+        let c = v.novo_corpo(jogo, jogo.zumbis[i - retirados])
+        v.corpos.push(c)
+    }
+    for i in jogo.mortos {
+        let c: Corpo = v.corpos[i.to_u64()]
+        v.matar(jogo, c)
+    }
+    if jogo.modo == .Teste {
+        for i in jogo.mortos {
+            let c = v.novo_corpo(jogo, jogo.zumbis[i.to_u64()])
+            v.corpos[i.to_u64()] = c
+        }
+        return
+    }
+    if retirados == 0 { return }
+    let mantidos: u64 = 0
+    let k: u64 = 0
+    for i in 0..v.corpos.len() {
+        if k < retirados && jogo.mortos[k].to_u64() == i {
+            k += 1
+            continue
+        }
+        let c: Corpo = v.corpos[i]
+        v.corpos[mantidos] = c
+        mantidos += 1
+    }
+    v.corpos.truncate(mantidos)
+}
+
+/// Número de 0 (inclusive) a 1 (exclusive), em passos de 1/256.
+priv fn acaso(mut g: Pcg32) -> f32 { g.ate(256).to_f32() / 256.0 }
+
+priv fn Visual.matar(mut v: Visual, jogo: Jogo, c: Corpo) {
+    if v.cadaveres.len() == MAXIMO_CORPOS { v.cadaveres.drop_front(1) }
+    let poca = v.sorteio.ate(3).to_u8()
+    v.cadaveres.push(Cadaver { x: c.x, y: c.y, dir: c.dir, tipo: c.tipo, poca, idade: 0 })
+    // O sangue espirra para longe do jogador.
+    let dx = c.x - jogo.x
+    let dy = c.y - jogo.y
+    let d = std.f32.max((dx * dx + dy * dy).sqrt(), 1.0)
+    for _ in 0..GOTAS_POR_MORTE {
+        let z = 18.0 + 14.0 * acaso(mut v.sorteio)
+        let vx = dx / d * 1.5 + acaso(mut v.sorteio) * 2.4 - 1.2
+        let vy = dy / d * 1.5 + acaso(mut v.sorteio) * 2.4 - 1.2
+        let vz = acaso(mut v.sorteio) * 3.0
+        v.gotas.push(Gota { x: c.x, y: c.y, z, vx, vy, vz })
+    }
+}
+
+priv fn Visual.animar_heroi(mut v: Visual, jogo: Jogo) {
+    if jogo.fim {
+        v.desde_fim += 1
+        return
+    }
+    let h: Corpo = v.heroi
+    let dx = jogo.x - h.x
+    let dy = jogo.y - h.y
+    v.heroi_andando = dx != 0.0 || dy != 0.0
+    v.desde_tiro += 1
+    if jogo.recarga == PASSOS_RECARGA { v.desde_tiro = 0 }
+    // Mira no alvo enquanto atira; sem alvo, olha para onde anda.
+    if v.desde_tiro < 30 {
+        h.dir = girar(h.dir, direcao(jogo.mira.x, jogo.mira.y))
+    } else if v.heroi_andando {
+        h.dir = girar(h.dir, direcao(dx, dy))
+    }
+    if v.heroi_andando {
+        // Andar de costas para a mira inverte a caminhada.
+        let falta = falta_girar(h.dir, direcao(dx, dy))
+        let avanco = (dx * dx + dy * dy).sqrt()
+        h.fase = h.fase + (if falta >= 5 && falta <= 11 { CICLO_HEROI - avanco } else { avanco })
+        if h.fase >= CICLO_HEROI { h.fase = h.fase - CICLO_HEROI }
+    }
+    h.x = jogo.x
+    h.y = jogo.y
+    v.heroi = h
+}
+
+/// Canto superior esquerdo da tela, em pixels.
+@derive(Copy)
+priv struct Camera { x: i32, y: i32 }
+
+/// Ponto do mapa na tela.
+@inline
+priv fn Camera.tela(c: Camera, x: f32, y: f32) -> (i32, i32) {
+    ((x * ZOOM_X).floor().to_i32() - c.x, (y * ZOOM_Y).floor().to_i32() - c.y)
+}
+
+priv fn opacidade_cadaver(idade: u32) -> u32 {
+    std.num.min((DURACAO_CORPO - idade) * 256 / PASSOS_SUMINDO, 256)
+}
+
+pub fn Visual.desenhar(mut v: Visual, jogo: Jogo, mut buffer: [u32]) {
+    let cam = Camera {
+        x: (jogo.x * ZOOM_X).floor().to_i32() - LARGURA / 2
+        y: (jogo.y * ZOOM_Y).floor().to_i32() - ALTURA / 2
+    }
+    v.arte.desenhar_chao(mut buffer, cam)
+    for c in v.cadaveres {
+        let (x, y) = cam.tela(c.x, c.y)
+        // A poça cresce em opacidade enquanto o corpo cai.
+        let surge = std.num.min(c.idade * 8, 256)
+        let o = (opacidade_cadaver(c.idade) * surge) >> 8
+        v.arte.sprite(mut buffer, POCAS + c.poca.to_u64(), PALETA_ENFEITE, x, y, o)
+    }
+    for c in v.cadaveres {
+        let (x, y) = cam.tela(c.x, c.y)
+        let quadro = Q_QUEDA + std.num.min(c.idade / PASSOS_POR_QUADRO_QUEDA, 5).to_u64()
+        v.arte.sprite_zumbi(mut buffer, c.tipo, c.dir, quadro, x, y, opacidade_cadaver(c.idade))
+    }
+    v.desenhar_personagens(jogo, mut buffer, cam)
+    // Reaparece translúcido por cima de todos, para não sumir na multidão.
+    v.desenhar_heroi(jogo, mut buffer, 120)
+    for g in v.gotas {
+        let (x, y) = cam.tela(g.x, g.y)
+        gota(mut buffer, x, y - (g.z * 1.25).to_i32())
+    }
+    v.iluminar(jogo, mut buffer)
+    for t in jogo.tiros {
+        let (x, y) = cam.tela(t.x, t.y)
+        clarao(mut buffer, x, y)
+        // Rastro: pontos de luz cada vez mais fracos atrás do virote.
+        for k in 0..12i32 {
+            let atras = k.to_f32() * 1.6
+            let px = x - (t.vx * 0.1 * atras * ZOOM_X).to_i32()
+            let py = y - ALTURA_TIRO - (t.vy * 0.1 * atras * ZOOM_Y).to_i32()
+            brilho(mut buffer, px, py, if k == 0 { 9 } else { 6 }, (190 - k * 15).to_u32())
+        }
+    }
+    if jogo.modo == .Jogo { globo_de_vida(mut buffer, jogo.vida, v.relogio) }
+}
+
+/// Divisão inteira arredondada para baixo.
+priv fn divide_piso(a: i32, b: i32) -> i32 {
+    let q = a / b
+    if a % b < 0 { q - 1 } else { q }
+}
+
+priv fn Arte.desenhar_chao(a: Arte, mut buffer: [u32], cam: Camera) {
+    let largura = LARGURA.to_u64()
+    let inicio = resto(cam.x, 1024).to_u64()
+    let primeira = std.num.min(largura, CHAO_L - inicio)
+    for y in 0..ALTURA {
+        let base = y.to_u64() * largura
+        let origem = resto(y + cam.y, 512).to_u64() * CHAO_L
+        let _ = std.slice.copy_from(mut buffer[base..base + primeira], a.chao[origem + inicio..origem + inicio + primeira])
+        let _ = std.slice.copy_from(mut buffer[base + primeira..base + largura], a.chao[origem..origem + largura - primeira])
+    }
+    // Enfeites espalhados: cada bloco do mapa sorteia o seu, sempre igual.
+    for cy in divide_piso(cam.y - 40, LADO_ENFEITE_Y)..=divide_piso(cam.y + ALTURA + 40, LADO_ENFEITE_Y) {
+        for cx in divide_piso(cam.x - 40, LADO_ENFEITE_X)..=divide_piso(cam.x + LARGURA + 40, LADO_ENFEITE_X) {
+            let h = cx.to_u32().wrapping_mul(0x9E3779B1) ^ cy.to_u32().wrapping_mul(0x85EBCA77)
+            h = (h ^ (h >> 15)).wrapping_mul(0x2C1B3C6D)
+            h = h ^ (h >> 13)
+            let tipo = (h & 15).to_u64()
+            if tipo >= 8 { continue }
+            let x = cx * LADO_ENFEITE_X + ((h >> 8) & 127).to_i32() - cam.x
+            let y = cy * LADO_ENFEITE_Y + ((h >> 16) & 127).to_i32() - cam.y
+            a.sprite(mut buffer, POCAS + tipo, PALETA_ENFEITE, x, y, if tipo < 3 { 150 } else { 256 })
+        }
+    }
+}
+
+/// Desenha de cima para baixo na tela, para que os da frente cubram os outros.
+priv fn Visual.desenhar_personagens(mut v: Visual, jogo: Jogo, mut buffer: [u32], cam: Camera) {
+    let linhas = (ALTURA + 2 * FOLGA).to_u64()
+    let heroi = v.corpos.len()
+    v.primeiro.clear()
+    for _ in 0..linhas { v.primeiro.push(NENHUM) }
+    v.proximo.clear()
+    for _ in 0..heroi + 1 { v.proximo.push(NENHUM) }
+    // Do último para o primeiro: cada linha fica em ordem crescente de índice. O
+    // herói entra por último e fica atrás dos zumbis da mesma linha.
+    let n = heroi
+    while n > 0 {
+        n -= 1
+        let (x, y) = cam.tela(v.corpos[n].x, v.corpos[n].y)
+        if x > -FOLGA && x < LARGURA + FOLGA && y >= -FOLGA && y < ALTURA + FOLGA {
+            let linha = (y + FOLGA).to_u64()
+            v.proximo[n] = v.primeiro[linha]
+            v.primeiro[linha] = n.to_u32()
+        }
+    }
+    let linha_heroi = (ALTURA / 2 + FOLGA).to_u64()
+    v.proximo[heroi] = v.primeiro[linha_heroi]
+    v.primeiro[linha_heroi] = heroi.to_u32()
+
+    for linha in 0..linhas {
+        let i = v.primeiro[linha]
+        while i != NENHUM {
+            let k = i.to_u64()
+            if k == heroi {
+                v.desenhar_heroi(jogo, mut buffer, 256)
+            } else {
+                let c: Corpo = v.corpos[k]
+                let (x, y) = cam.tela(c.x, c.y)
+                let dx = c.x - jogo.x
+                let dy = c.y - jogo.y
+                let quadro = if dx * dx + dy * dy < DISTANCIA_ATAQUE * DISTANCIA_ATAQUE {
+                    Q_ATAQUE + ((v.relogio / 8 + c.tipo.to_u32()) % 4).to_u64()
+                } else {
+                    (c.fase * QUADROS_POR_PIXEL_ZUMBI).to_u64() & 7
+                }
+                v.arte.sprite_zumbi(mut buffer, c.tipo, c.dir, quadro, x, y, 256)
+            }
+            i = v.proximo[k]
+        }
+    }
+}
+
+priv fn Visual.desenhar_heroi(v: Visual, jogo: Jogo, mut buffer: [u32], opacidade: u32) {
+    let quadro = if jogo.fim {
+        Q_QUEDA + std.num.min(v.desde_fim / 6, 5).to_u64()
+    } else if v.heroi_andando {
+        (v.heroi.fase * QUADROS_POR_PIXEL_HEROI).to_u64() & 7
+    } else {
+        Q_ATAQUE + std.num.min(v.desde_tiro / 3, 2).to_u64()
+    }
+    let qual = HEROI + v.heroi.dir.to_u64() * QUADROS + quadro
+    v.arte.sprite(mut buffer, qual, PALETA_HEROI, LARGURA / 2, ALTURA / 2, opacidade)
+}
+
+priv fn Arte.sprite_zumbi(a: Arte, mut buffer: [u32], tipo: u8, dir: u8, quadro: u64, x: i32, y: i32, opacidade: u32) {
+    let qual = ((tipo & 1).to_u64() * DIRECOES + dir.to_u64()) * QUADROS + quadro
+    a.sprite(mut buffer, qual, (tipo >> 1).to_u64(), x, y, opacidade)
+}
+
+/// Copia um sprite com o ponto de apoio em (x, y). `opacidade` vai de 0 a 256.
+priv fn Arte.sprite(a: Arte, mut buffer: [u32], qual: u64, paleta: u64, x: i32, y: i32, opacidade: u32) {
+    let s: Sprite = a.sprites[qual]
+    let cores = a.paletas[paleta * 256..(paleta + 1) * 256]
+    let esquerda = x + s.ox
+    let topo = y + s.oy
+    if esquerda >= LARGURA || esquerda + s.largura <= 0 { return }
+    for py in maior(topo, 0)..menor(topo + s.altura, ALTURA) {
+        let l: Linha = a.linhas[s.linha.to_u64() + (py - topo).to_u64()]
+        let inicio = esquerda + l.x
+        let x0 = maior(inicio, 0)
+        let x1 = menor(inicio + l.quantidade, LARGURA)
+        if x0 >= x1 { continue }
+        let base = py * LARGURA
+        let n = (x1 - x0).to_u64()
+        let primeiro = (l.pixel.to_u64() + (x0 - inicio).to_u64()) * 2
+        let origem = a.pixels[primeiro..primeiro + n * 2]
+        copiar_linha(mut buffer[(base + x0).to_u64()..(base + x1).to_u64()], origem, cores, opacidade)
+    }
+}
+
+/// `origem` tem um par {cor, opacidade} para cada pixel de `destino`.
+@inline
+priv fn copiar_linha(mut destino: [u32], origem: [u8], cores: [u32], opacidade: u32) {
+    for k in 0..destino.len() {
+        let o = origem[k * 2 + 1].to_u32()
+        if o != 0 {
+            // 0..255 vira 0..256 para que opaco cubra por completo.
+            let m = ((o + (o >> 7)) * opacidade) >> 8
+            destino[k] = misturar(destino[k], cores[origem[k * 2].to_u64()], m)
+        }
+    }
+}
+
+priv fn Visual.iluminar(v: Visual, jogo: Jogo, mut buffer: [u32]) {
+    // Nos primeiros instantes depois de um golpe, a cena fica avermelhada.
+    let ferido = jogo.modo == .Jogo && (jogo.invulneravel > 22 || jogo.fim)
+    let frio: u32 = if ferido { 100 } else { 128 }
+    let luz = v.luz.view_of()
+    for i in 0..buffer.len() {
+        let p = buffer[i]
+        let l = luz[i]
+        let r = saturar(((p & 255) * l[0].to_u32()) >> 7)
+        let g = saturar((((p >> 8) & 255) * l[1].to_u32() * frio) >> 14)
+        let b = saturar((((p >> 16) & 255) * l[2].to_u32() * frio) >> 14)
+        buffer[i] = cor(r, g, b)
+    }
+}
+
+@inline
+priv fn saturar(v: u32) -> u32 { if v > 255 { 255 } else { v } }
+
+@inline
+priv fn cor(r: u32, g: u32, b: u32) -> u32 { 0xFF000000 | (b << 16) | (g << 8) | r }
+
+/// `a` vai de 0 (só fundo) a 256 (só cor). Mistura vermelho e azul juntos.
+@inline
+priv fn misturar(fundo: u32, nova: u32, a: u32) -> u32 {
+    let n = 256 - a
+    let rb = (((fundo & 0xFF00FF) * n + (nova & 0xFF00FF) * a) >> 8) & 0xFF00FF
+    let g = (((fundo >> 8) & 255) * n + ((nova >> 8) & 255) * a) & 0xFF00
+    0xFF000000 | rb | g
+}
+
+@inline
+priv fn canal_de_luz(t: f32, tocha: f32, a: f32) -> u8 {
+    std.f32.min((t * tocha + a) * 128.0, 255.0).to_u8()
+}
+
+/// Tocha quente em volta do jogador e luar frio no resto.
+priv fn mapa_de_luz() -> Vec<[u8; 4]> {
+    let mapa = Vec.with_capacity<[u8; 4]>(PIXELS)
+    for y in 0..ALTURA {
+        for x in 0..LARGURA {
+            let dx = (x.to_f32() - 480.0) / 480.0
+            let dy = (y.to_f32() - 258.0) / 336.0
+            let d2 = dx * dx + dy * dy
+            let t = 1.0 / (1.0 + d2 * 5.5)
+            let tocha = t * t.sqrt()
+            mapa.push([
+                canal_de_luz(1.62, tocha, 0.30),
+                canal_de_luz(1.34, tocha, 0.32),
+                canal_de_luz(1.02, tocha, 0.42),
+                0,
+            ])
+        }
+    }
+    mapa
+}
+
+/// Quadrado de 2x2 com o canto em (x, y).
+priv fn gota(mut buffer: [u32], x: i32, y: i32) {
+    for py in maior(y, 0)..menor(y + 2, ALTURA) {
+        for px in maior(x, 0)..menor(x + 2, LARGURA) {
+            buffer[(py * LARGURA + px).to_u64()] = 0xFF101078
+        }
+    }
+}
+
+/// Força da elipse no pixel: 256 no centro, 0 na borda e fora dela.
+@inline
+priv fn forca_elipse(px: i32, py: i32, x: i32, y: i32, rx: i32, ry: i32) -> u32 {
+    let dx = (px - x) * 256 / rx
+    let dy = (py - y) * 256 / ry
+    let d2 = (dx * dx + dy * dy) >> 8
+    if d2 < 256 { (256 - d2).to_u32() } else { 0 }
+}
+
+@inline
+priv fn somar(p: u32, r: u32, g: u32, b: u32) -> u32 {
+    cor(saturar((p & 255) + r), saturar(((p >> 8) & 255) + g), saturar(((p >> 16) & 255) + b))
+}
+
+/// O tiro ilumina o que está perto dele: realça as cores que já existem ali.
+priv fn clarao(mut buffer: [u32], x: i32, y: i32) {
+    for py in maior(y - 56, 0)..menor(y + 57, ALTURA) {
+        for px in maior(x - 80, 0)..menor(x + 81, LARGURA) {
+            let e = forca_elipse(px, py, x, y, 80, 56)
+            if e == 0 { continue }
+            let f = (e * e) >> 8
+            let i = (py * LARGURA + px).to_u64()
+            let p = buffer[i]
+            let r = p & 255
+            let g = (p >> 8) & 255
+            let b = (p >> 16) & 255
+            buffer[i] = somar(p, ((r * 2 + 10) * f) >> 8, ((g * 5 / 4 + 4) * f) >> 8, (b * f) >> 10)
+        }
+    }
+}
+
+priv fn brilho(mut buffer: [u32], x: i32, y: i32, raio: i32, forca: u32) {
+    for py in maior(y - raio, 0)..menor(y + raio + 1, ALTURA) {
+        for px in maior(x - raio, 0)..menor(x + raio + 1, LARGURA) {
+            let e = forca_elipse(px, py, x, y, raio, raio)
+            if e == 0 { continue }
+            let f = (((e * e) >> 8) * forca) >> 8
+            let i = (py * LARGURA + px).to_u64()
+            buffer[i] = somar(buffer[i], f, f * 5 / 8, (f * f) >> 10)
+        }
+    }
+}
+
+/// Globo no canto da tela, cheio na proporção da vida.
+priv fn globo_de_vida(mut buffer: [u32], vida: i32, relogio: u32) {
+    let raio: i32 = 46
+    let nivel = 474 + 40 - 80 * maior(vida, 0) / VIDA_INICIAL
+    for y in 474 - raio..=474 + raio {
+        for x in 64 - raio..=64 + raio {
+            let dx = x - 64
+            let dy = y - 474
+            let d2 = dx * dx + dy * dy
+            if d2 > raio * raio { continue }
+            let i = (y * LARGURA + x).to_u64()
+            if d2 > 1600 {
+                // Aro de metal, claro em cima à esquerda.
+                let a = menor(maior(74 - (dx + dy) * 3 / 4, 18), 150).to_u32()
+                buffer[i] = cor(a, a * 3 / 4, a * 5 / 8)
+                continue
+            }
+            // Superfície do líquido com uma ondulação triangular.
+            let t = (x + (relogio / 4).to_i32()) & 15
+            let onda = (if t < 8 { t } else { 15 - t }) / 3
+            let e = (1600 - d2).to_u32()
+            let bx = dx + 14
+            let by = dy + 16
+            let reflexo = maior(260 - bx * bx - by * by, 0).to_u32() / 3
+            let p = if y + onda >= nivel {
+                cor(60 + e / 11, 4 + e / 110, 6 + e / 90)
+            } else {
+                cor(14 + e / 110, 10 + e / 160, 12 + e / 140)
+            }
+            buffer[i] = somar(p, reflexo, reflexo, reflexo)
+        }
+    }
+}

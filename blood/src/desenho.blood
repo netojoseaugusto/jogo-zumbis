@@ -1,0 +1,70 @@
+/// Desenho com quadrados, seção 8 da SPEC. Não altera a simulação.
+namespace zumbis
+
+pub const LARGURA: i32 = 960
+pub const ALTURA: i32 = 540
+pub const PIXELS: u64 = 518400
+priv const ESPACO_LINHAS: i32 = 64
+
+// Cada pixel é um u32 little-endian: 0xAABBGGRR vira os bytes R, G, B, A.
+priv const COR_FUNDO: u32 = 0xFF201818
+priv const COR_LINHA: u32 = 0xFF302626
+priv const COR_ZUMBI: u32 = 0xFF40B040
+priv const COR_TIRO: u32 = 0xFF00E0FF
+priv const COR_JOGADOR: u32 = 0xFFFFFFFF
+
+/// Resto sempre não negativo; `m` é potência de dois.
+@inline
+pub fn resto(v: i32, m: i32) -> i32 { v & (m - 1) }
+
+@inline
+pub fn menor(a: i32, b: i32) -> i32 { if a < b { a } else { b } }
+
+@inline
+pub fn maior(a: i32, b: i32) -> i32 { if a > b { a } else { b } }
+
+@inline
+priv fn preencher(mut trecho: [u32], cor: u32) {
+    for p in mut trecho { p = cor }
+}
+
+pub fn desenhar_quadrados(jogo: Jogo, mut buffer: [u32]) {
+    // Canto superior esquerdo da tela, em coordenadas inteiras do mapa.
+    let cam_x = jogo.x.floor().to_i32() - LARGURA / 2
+    let cam_y = jogo.y.floor().to_i32() - ALTURA / 2
+    desenhar_fundo(mut buffer, cam_x, cam_y)
+    for z in jogo.zumbis { quadrado(mut buffer, cam_x, cam_y, z.x, z.y, 14, COR_ZUMBI) }
+    for t in jogo.tiros { quadrado(mut buffer, cam_x, cam_y, t.x, t.y, 6, COR_TIRO) }
+    quadrado(mut buffer, cam_x, cam_y, jogo.x, jogo.y, 20, COR_JOGADOR)
+}
+
+/// Fundo com linhas fixas no mapa, para que o movimento seja perceptível.
+priv fn desenhar_fundo(mut buffer: [u32], cam_x: i32, cam_y: i32) {
+    for y in 0..ALTURA {
+        let base = (y * LARGURA).to_u64()
+        let fim = base + LARGURA.to_u64()
+        if resto(y + cam_y, ESPACO_LINHAS) == 0 {
+            preencher(mut buffer[base..fim], COR_LINHA)
+            continue
+        }
+        preencher(mut buffer[base..fim], COR_FUNDO)
+        let p = base + resto(-cam_x, ESPACO_LINHAS).to_u64()
+        while p < fim {
+            buffer[p] = COR_LINHA
+            p += ESPACO_LINHAS.to_u64()
+        }
+    }
+}
+
+/// Quadrado centrado em (x, y) do mapa, recortado nas bordas da tela.
+priv fn quadrado(mut buffer: [u32], cam_x: i32, cam_y: i32, x: f32, y: f32, lado: i32, cor: u32) {
+    let esquerda = x.floor().to_i32() - cam_x - lado / 2
+    let topo = y.floor().to_i32() - cam_y - lado / 2
+    let x0 = maior(esquerda, 0)
+    let x1 = menor(esquerda + lado, LARGURA)
+    if x0 >= x1 { return }
+    for py in maior(topo, 0)..menor(topo + lado, ALTURA) {
+        let base = py * LARGURA
+        preencher(mut buffer[(base + x0).to_u64()..(base + x1).to_u64()], cor)
+    }
+}

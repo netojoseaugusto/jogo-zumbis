@@ -1,0 +1,84 @@
+/// Grade espacial de 256x256 células de 16 px, seção 7 da SPEC. A coordenada da
+/// célula dá a volta; quem consulta sempre confere a distância real.
+namespace zumbis
+
+pub const TAMANHO_CELULA: f32 = 16.0
+pub const LADO_GRADE: u64 = 256
+
+pub struct Grade {
+    /// A célula `c` ocupa `itens[inicio[c]..inicio[c + 1]]`.
+    inicio: Vec<u32>
+    /// Índices de zumbis, agrupados por célula e crescentes dentro de cada uma.
+    itens: Vec<u32>
+}
+
+/// Coordenada de célula (sem dar a volta) de uma posição.
+@inline
+pub fn celula(v: f32) -> i32 { (v / TAMANHO_CELULA).floor().to_i32() }
+
+@inline
+priv fn indice(cx: i32, cy: i32) -> u64 {
+    (cy & 255).to_u64() * LADO_GRADE + (cx & 255).to_u64()
+}
+
+pub fn Grade.nova() -> Grade {
+    Grade { inicio: Vec.filled<u32>(LADO_GRADE * LADO_GRADE + 1, 0), itens: [] }
+}
+
+/// Ordenação por contagem: conta, acumula e distribui.
+pub fn Grade.montar(mut g: Grade, zumbis: [Zumbi]) {
+    for v in mut g.inicio { v = 0 }
+    if g.itens.len() > zumbis.len() { g.itens.truncate(zumbis.len()) }
+    while g.itens.len() < zumbis.len() { g.itens.push(0) }
+    for z in zumbis {
+        g.inicio[indice(celula(z.x), celula(z.y))] += 1
+    }
+    // Cada posição passa a guardar o FIM da sua célula.
+    let soma: u32 = 0
+    for v in mut g.inicio {
+        soma += v
+        v = soma
+    }
+    // De trás para frente, cada fim recua até virar o início da célula.
+    let i = zumbis.len()
+    while i > 0 {
+        i -= 1
+        let c = indice(celula(zumbis[i].x), celula(zumbis[i].y))
+        let p = g.inicio[c] - 1
+        g.inicio[c] = p
+        g.itens[p.to_u64()] = i.to_u32()
+    }
+}
+
+/// Índices dos zumbis guardados na célula.
+@inline
+pub fn Grade.itens_da_celula(g: Grade, cx: i32, cy: i32) -> [u32] {
+    let c = indice(cx, cy)
+    g.itens[g.inicio[c].to_u64()..g.inicio[c + 1].to_u64()]
+}
+
+/// Zumbi vivo mais próximo com distância menor que `raio`. No empate vence o
+/// menor índice.
+pub fn Grade.mais_proximo(g: Grade, zumbis: [Zumbi], x: f32, y: f32, raio: f32) -> Option<u64> {
+    let achou = false
+    let melhor: u64 = 0
+    let melhor_d2 = raio * raio
+    for cy in celula(y - raio)..=celula(y + raio) {
+        for cx in celula(x - raio)..=celula(x + raio) {
+            for item in g.itens_da_celula(cx, cy) {
+                let j = item.to_u64()
+                let z = zumbis[j]
+                if z.morto { continue }
+                let dx = z.x - x
+                let dy = z.y - y
+                let d2 = dx * dx + dy * dy
+                if d2 < melhor_d2 || (d2 == melhor_d2 && achou && j < melhor) {
+                    achou = true
+                    melhor = j
+                    melhor_d2 = d2
+                }
+            }
+        }
+    }
+    if achou { .Some(melhor) } else { .None }
+}
