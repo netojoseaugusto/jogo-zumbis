@@ -1,0 +1,180 @@
+/// Testes nativos, os mesmos da versão em Rust. Os hashes de referência são
+/// conferidos no .wasm por ../../ferramentas/conferir.mjs.
+namespace zumbis
+
+/// Entradas variadas e reproduzíveis: cada direção sorteada dura 40 passos.
+priv fn entrada_do_passo(passo: u32) -> u32 {
+    let g = Pcg32.novo(passo / 40)
+    g.ate(16)
+}
+
+priv fn executar(semente: u32, modo: Modo, quantidade: u32, passos: u32) -> Jogo {
+    let jogo = Jogo.novo(semente, modo, quantidade)
+    for n in 0..passos { jogo.atualizar(entrada_do_passo(n)) }
+    jogo
+}
+
+test "pcg32 confere com a referência oficial" {
+    let g = Pcg32.novo(42)
+    for esperado in [0xa15c02b7u32, 0x7b47f409, 0xba1d3330, 0x83d2f293, 0xbfa4784b, 0xcbed606e] {
+        assert g.proximo() == esperado
+    }
+}
+
+test "mesma semente e entradas dão o mesmo hash" {
+    for modo in [Modo.Jogo, Modo.Teste] {
+        let a = Jogo.novo(42, modo, 1000)
+        let b = Jogo.novo(42, modo, 1000)
+        for n in 0..1200u32 {
+            a.atualizar(entrada_do_passo(n))
+            b.atualizar(entrada_do_passo(n))
+            assert a.hash() == b.hash()
+        }
+    }
+}
+
+test "semente e entradas influenciam o hash" {
+    let base = executar(42, .Teste, 100, 600).hash()
+    assert base != executar(43, .Teste, 100, 600).hash()
+    let parado = Jogo.novo(42, .Teste, 100)
+    for _ in 0..600 { parado.atualizar(0) }
+    assert base != parado.hash()
+}
+
+/// Cenário pequeno e denso, com coordenadas negativas, posições repetidas,
+/// empates e grupos separados por exatamente uma volta da grade (4096 px).
+priv fn cenario(mut g: Pcg32) -> Vec<Zumbi> {
+    let voltas: [f32; 5] = [0.0, 0.0, 0.0, 4096.0, -4096.0]
+    let fracoes: [f32; 3] = [0.0, 0.5, 0.3]
+    let zumbis: Vec<Zumbi> = []
+    for _ in 0..1 + g.ate(80) {
+        let volta = voltas[g.ate(5).to_u64()]
+        let fracao = fracoes[g.ate(3).to_u64()]
+        let x = g.ate(120).to_f32() - 60.0 + volta + fracao
+        let y = g.ate(120).to_f32() - 60.0
+        zumbis.push(Zumbi { x, y, morto: g.ate(10) == 0 })
+    }
+    zumbis
+}
+
+priv const NINGUEM: u64 = 0xFFFFFFFF
+
+priv fn alvo_forca_bruta(zumbis: [Zumbi], x: f32, y: f32, raio: f32) -> u64 {
+    let melhor = NINGUEM
+    let melhor_d2 = raio * raio
+    for i in 0..zumbis.len() {
+        let dx = zumbis[i].x - x
+        let dy = zumbis[i].y - y
+        let d2 = dx * dx + dy * dy
+        if !zumbis[i].morto && d2 < melhor_d2 {
+            melhor = i
+            melhor_d2 = d2
+        }
+    }
+    melhor
+}
+
+test "grade acha o mesmo alvo que a força bruta" {
+    let g = Pcg32.novo(7)
+    let grade = Grade.nova()
+    let achados: u64 = 0
+    for _ in 0..1000 {
+        let zumbis = cenario(mut g)
+        grade.montar(zumbis)
+        let x = g.ate(160).to_f32() - 80.0
+        let y = g.ate(160).to_f32() - 80.0
+        for raio in [DISTANCIA_ACERTO, DISTANCIA_CONTATO, 60.0, ALCANCE_ARMA] {
+            let esperado = alvo_forca_bruta(zumbis, x, y, raio)
+            assert (grade.mais_proximo(zumbis, x, y, raio) ?? NINGUEM) == esperado
+            if esperado != NINGUEM { achados += 1 }
+        }
+    }
+    assert achados > 1000
+}
+
+priv fn sobrepostos(zumbis: [Zumbi], i: u64, j: u64) -> bool {
+    let dx = zumbis[i].x - zumbis[j].x
+    let dy = zumbis[i].y - zumbis[j].y
+    i != j && dx * dx + dy * dy < DIAMETRO_ZUMBI * DIAMETRO_ZUMBI
+}
+
+test "grade acha as mesmas colisões que a força bruta" {
+    let g = Pcg32.novo(11)
+    let grade = Grade.nova()
+    let total: u64 = 0
+    for _ in 0..1000 {
+        let zumbis = cenario(mut g)
+        grade.montar(zumbis)
+        for i in 0..zumbis.len() {
+            let esperado: Vec<u64> = []
+            for j in 0..zumbis.len() { if sobrepostos(zumbis, i, j) { esperado.push(j) } }
+            let obtido: Vec<u64> = []
+            let cx = celula(zumbis[i].x)
+            let cy = celula(zumbis[i].y)
+            for gy in cy - 1..=cy + 1 {
+                for gx in cx - 1..=cx + 1 {
+                    for j in grade.itens_da_celula(gx, gy) {
+                        if sobrepostos(zumbis, i, j.to_u64()) { obtido.push(j.to_u64()) }
+                    }
+                }
+            }
+            obtido.sort()
+            assert obtido == esperado
+            // Sem vizinho sobreposto não pode haver empurrão.
+            if esperado.is_empty() {
+                let v = examinar_vizinhos(grade, zumbis, i, 1.0, 0.0)
+                assert v.ex == 0.0 && v.ey == 0.0 && !v.bloqueado
+            }
+            total += esperado.len()
+        }
+    }
+    assert total > 1000
+}
+
+test "zumbis na mesma posição se separam" {
+    let jogo = Jogo.novo(1, .Teste, 2)
+    jogo.zumbis[0] = Zumbi { x: 1000.0, y: 0.0 }
+    jogo.zumbis[1] = Zumbi { x: 1000.0, y: 0.0 }
+    for _ in 0..60 { jogo.atualizar(0) }
+    let dx = jogo.zumbis[0].x - jogo.zumbis[1].x
+    let dy = jogo.zumbis[0].y - jogo.zumbis[1].y
+    assert (dx * dx + dy * dy).sqrt() > 12.0
+}
+
+test "dez mil zumbis continuam válidos após 3600 passos" {
+    let jogo = executar(42, .Teste, 10000, 3600)
+    assert jogo.passos == 3600
+    assert jogo.zumbis.len() == 10000
+    assert jogo.vida == VIDA_INICIAL
+    // Ninguém nasce além do raio máximo e todos andam para o jogador. A folga
+    // cobre o caminho que o jogador percorre antes de os mais distantes chegarem.
+    let limite: f32 = 160.0 + 1414.0 + 1000.0
+    for z in jogo.zumbis {
+        // Falso também quando a posição é NaN ou infinita.
+        assert (z.x - jogo.x).abs() < limite && (z.y - jogo.y).abs() < limite
+        assert !z.morto
+    }
+    // A multidão não se comprime: no máximo alguns zumbis por célula de 16 px.
+    let grade = Grade.nova()
+    grade.montar(jogo.zumbis)
+    for cy in 0..256i32 {
+        for cx in 0..256i32 { assert grade.itens_da_celula(cx, cy).len() <= 8 }
+    }
+}
+
+test "jogador parado perde e o estado congela" {
+    let jogo = Jogo.novo(42, .Jogo, 0)
+    while !jogo.fim {
+        jogo.atualizar(0)
+        assert jogo.passos < 36000
+    }
+    assert jogo.vida == 0
+    let hash = jogo.hash()
+    jogo.atualizar(DIREITA)
+    assert jogo.hash() == hash
+}
+
+test "arte inválida é recusada" {
+    assert Arte.ler([]).is_none()
+    assert Arte.ler(b"ARTE").is_none()
+}

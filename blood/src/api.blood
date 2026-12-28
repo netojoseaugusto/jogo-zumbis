@@ -1,0 +1,152 @@
+/// Funções exportadas para o JavaScript, documentadas em API.md.
+///
+/// Blood não tem variáveis globais, mas a API não recebe a partida como
+/// parâmetro. A partida fica então numa caixa de `std.hot`, e o identificador da
+/// caixa fica guardado num endereço fixo da memória do WASM.
+namespace zumbis
+
+pub struct Partida {
+    jogo: Jogo
+    buffer: Vec<u32>
+    arquivo: Vec<u8> = []
+    visual: Visual
+    /// Sem a arte, o desenho usa quadrados.
+    sombrio: bool = false
+}
+
+/// Fundo da pilha, que o ligador põe no começo da memória e cresce para baixo:
+/// a pilha só chegaria aqui a 16 bytes de estourar.
+priv const LUGAR: u64 = 16
+
+/// Identificador da partida, criada na primeira chamada.
+priv fn partida() -> u64 needs { std.Unsafe } {
+    let lugar = std.ffi.MutPtr.from_raw<u64>(LUGAR)
+    let guardada = lugar.read()
+    if guardada != 0 { return guardada }
+    let nova = std.hot.box_new<Partida>(Partida {
+        jogo: Jogo.novo(0, .Jogo, 0)
+        buffer: Vec.filled<u32>(PIXELS, 0)
+        visual: Visual.novo(Arte {})
+    })
+    lugar.write(nova)
+    nova
+}
+
+/// Blood não dá o endereço de um vetor diretamente. Ele aparece quando o vetor
+/// passa pela convenção de chamada do C, então esta função só o devolve.
+@export("zumbis_endereco")
+pub fn zumbis_endereco(p: std.ffi.Ptr<u8>) -> std.ffi.Ptr<u8> { p }
+
+extern service Endereco {
+    fn dos_bytes(@ptr x: [u8]) -> std.ffi.Ptr<u8> = "zumbis_endereco";
+    fn dos_pixels(@ptr x: [u32]) -> std.ffi.Ptr<u8> = "zumbis_endereco";
+}
+
+/// modo 0 = jogo; qualquer outro valor = teste com `quantidade` zumbis.
+@export("iniciar")
+pub fn iniciar(semente: u32, modo: u32, quantidade: u32) {
+    let h = provide { std.Unsafe } { partida() }
+    std.hot.with_box_mut<Partida, ()>(h) { mut p =>
+        p.jogo = Jogo.novo(semente, if modo == 0 { .Jogo } else { .Teste }, quantidade)
+        p.visual.reiniciar()
+    }
+}
+
+@export("atualizar")
+pub fn atualizar(entrada: u32) {
+    let h = provide { std.Unsafe } { partida() }
+    std.hot.with_box_mut<Partida, ()>(h) { mut p => p.jogo.atualizar(entrada) }
+}
+
+@export("desenhar")
+pub fn desenhar() {
+    let h = provide { std.Unsafe } { partida() }
+    std.hot.with_box_mut<Partida, ()>(h) { mut p =>
+        if p.sombrio { p.visual.desenhar(p.jogo, mut p.buffer) } else { desenhar_quadrados(p.jogo, mut p.buffer) }
+    }
+}
+
+/// Reserva espaço para o JavaScript copiar o arquivo arte.bin.
+@export("reservar_arte")
+pub fn reservar_arte(bytes: u32) -> std.ffi.Ptr<u8> {
+    provide { std.Unsafe, Endereco } {
+        std.hot.with_box_mut<Partida, std.ffi.Ptr<u8>>(partida()) { mut p =>
+            p.arquivo = Vec.filled<u8>(bytes.to_u64(), 0)
+            Endereco.dos_bytes(p.arquivo)
+        }
+    }
+}
+
+/// Lê a arte copiada e liga o visual sombrio. Devolve 1 se deu certo; senão 0, e
+/// o desenho continua com quadrados.
+@export("usar_arte")
+pub fn usar_arte() -> u32 {
+    let h = provide { std.Unsafe } { partida() }
+    std.hot.with_box_mut<Partida, u32>(h) { mut p =>
+        p.sombrio = false
+        if Arte.ler(p.arquivo) is .Some(arte) {
+            p.visual = Visual.novo(move arte)
+            p.sombrio = true
+        }
+        p.arquivo = []
+        if p.sombrio { 1 } else { 0 }
+    }
+}
+
+/// Avança as animações; chamar uma vez depois de cada atualizar(). Com
+/// quadrados, não faz nada.
+@export("animar")
+pub fn animar() {
+    let h = provide { std.Unsafe } { partida() }
+    std.hot.with_box_mut<Partida, ()>(h) { mut p => if p.sombrio { p.visual.animar(p.jogo) } }
+}
+
+@export("ponteiro_buffer")
+pub fn ponteiro_buffer() -> std.ffi.Ptr<u8> {
+    provide { std.Unsafe, Endereco } {
+        std.hot.with_box<Partida, std.ffi.Ptr<u8>>(partida()) { p => Endereco.dos_pixels(p.buffer) }
+    }
+}
+
+@export("vida")
+pub fn vida() -> i32 {
+    let h = provide { std.Unsafe } { partida() }
+    std.hot.with_box<Partida, i32>(h) { p => p.jogo.vida }
+}
+
+@export("pontuacao")
+pub fn pontuacao() -> u32 {
+    let h = provide { std.Unsafe } { partida() }
+    std.hot.with_box<Partida, u32>(h) { p => p.jogo.pontos }
+}
+
+/// 0 = jogando; 1 = fim de jogo.
+@export("estado")
+pub fn estado() -> u32 {
+    let h = provide { std.Unsafe } { partida() }
+    std.hot.with_box<Partida, u32>(h) { p => if p.jogo.fim { 1 } else { 0 } }
+}
+
+@export("passos")
+pub fn passos() -> u32 {
+    let h = provide { std.Unsafe } { partida() }
+    std.hot.with_box<Partida, u32>(h) { p => p.jogo.passos }
+}
+
+@export("onda")
+pub fn onda() -> u32 {
+    let h = provide { std.Unsafe } { partida() }
+    std.hot.with_box<Partida, u32>(h) { p => p.jogo.onda() }
+}
+
+@export("quantidade_zumbis")
+pub fn quantidade_zumbis() -> u32 {
+    let h = provide { std.Unsafe } { partida() }
+    std.hot.with_box<Partida, u32>(h) { p => p.jogo.zumbis.len().to_u32() }
+}
+
+@export("hash_estado")
+pub fn hash_estado() -> u32 {
+    let h = provide { std.Unsafe } { partida() }
+    std.hot.with_box<Partida, u32>(h) { p => p.jogo.hash() }
+}

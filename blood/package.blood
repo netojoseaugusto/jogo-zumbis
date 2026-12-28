@@ -1,0 +1,15 @@
+/// Versão em Blood do jogo de zumbis. As regras estão em ../SPEC.md.
+Package {
+    name: "zumbis"
+    version: "1.0.0"
+    toolchain: "0.0.25"
+    src: "."
+    caps: []
+    ffi: Ffi {
+        symbols: [
+            "iniciar", "atualizar", "desenhar", "reservar_arte", "usar_arte", "animar",
+            "ponteiro_buffer", "vida", "pontuacao", "estado", "passos", "onda",
+            "quantidade_zumbis", "hash_estado", "zumbis_endereco",
+        ]
+    }
+}
