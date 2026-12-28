@@ -45,12 +45,24 @@ const textos = document.getElementById("textos");
 const painel = document.getElementById("painel");
 const ctx = canvas.getContext("2d", { alpha: false });
 
-// A versão em Rust é a padrão; ?versao=blood abre a versão em Blood.
-const versao = new URLSearchParams(location.search).get("versao") === "blood" ? "blood" : "rust";
-const arquivo = versao === "blood" ? "jogo-blood.wasm" : "jogo.wasm";
-const resposta = await fetch(arquivo);
-const { instance } = await WebAssembly.instantiate(await resposta.arrayBuffer());
-const wasm = instance.exports;
+// A versão em Rust é a padrão; ?versao=blood e as demais abrem as outras.
+const ARQUIVOS = {
+  rust: "jogo.wasm",
+  blood: "jogo-blood.wasm",
+  javascript: "javascript/api.js",
+};
+const pedida = new URLSearchParams(location.search).get("versao");
+const versao = Object.hasOwn(ARQUIVOS, pedida) ? pedida : "rust";
+const arquivo = ARQUIVOS[versao];
+
+async function carregar() {
+  // Em JavaScript não há WASM: o módulo exporta as mesmas funções.
+  if (arquivo.endsWith(".js")) return import(`./${arquivo}`);
+  const resposta = await fetch(arquivo);
+  const { instance } = await WebAssembly.instantiate(await resposta.arrayBuffer());
+  return instance.exports;
+}
+const wasm = await carregar();
 
 // Visual sombrio, a menos que a URL peça ?visual=quadrados. Um .wasm sem
 // usar_arte (um port ainda incompleto) continua funcionando com quadrados.

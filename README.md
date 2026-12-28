@@ -10,6 +10,8 @@ de referência para ports em Blood, Go e Zig.
 - [API.md](API.md): funções exportadas pelo WASM.
 - [blood/README.md](blood/README.md): versão em Blood. Para jogar, abra
   `http://localhost:8080/?versao=blood`.
+- [javascript/README.md](javascript/README.md): versão em JavaScript puro, sem WASM. Para
+  jogar, abra `http://localhost:8080/?versao=javascript`.
 
 ## Preparar
 
@@ -71,6 +73,7 @@ hashes precisam ser iguais; se não forem, os ports não fizeram o mesmo trabalh
 (cd rust && cargo test)             # testes nativos, cerca de 1 minuto
 node ferramentas/conferir.mjs       # confere web/jogo.wasm com as tabelas de vetores/
 node ferramentas/conferir.mjs port.wasm   # confere o .wasm de um port
+node ferramentas/conferir.mjs javascript/src/api.js   # confere a versão em JavaScript
 ```
 
 ## Organização
@@ -83,6 +86,7 @@ A raiz tem o que é comum a todas as linguagens. Cada versão fica em sua própr
 | `web/teste.js` | Modo de teste |
 | `web/jogo.wasm` | Versão em Rust, já compilada |
 | `web/jogo-blood.wasm` | Versão em Blood, já compilada |
+| `web/javascript/` | Versão em JavaScript, copiada de `javascript/src/` |
 | `web/entradas.bin` | Entradas gravadas, um byte por passo |
 | `web/arte.bin` | Sprites, chão e paletas, já gerados |
 | `vetores/` | Hashes de referência |
@@ -96,6 +100,7 @@ A raiz tem o que é comum a todas as linguagens. Cada versão fica em sua própr
 | `rust/examples/gerar_arte.rs` | Modelos 3D em código que geram `arte.bin` |
 | `rust/tests/` | Testes |
 | `blood/` | Versão em Blood |
+| `javascript/` | Versão em JavaScript |
 
 As entradas gravadas foram geradas por script (`ferramentas/gerar_entradas.py`),
 não por uma pessoa jogando.

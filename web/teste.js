@@ -20,6 +20,15 @@ function resolucaoRelogio() {
   return Number(menor.toFixed(4));
 }
 
+// Bytes do .wasm ou, em JavaScript, a soma dos módulos que a página carregou.
+async function tamanhoDoPrograma(arquivo) {
+  if (!arquivo.endsWith(".js")) return (await (await fetch(arquivo)).arrayBuffer()).byteLength;
+  const pasta = new URL(".", new URL(arquivo, location.href)).href;
+  return performance.getEntriesByType("resource")
+    .filter((r) => r.name.startsWith(pasta))
+    .reduce((soma, r) => soma + r.decodedBodySize, 0);
+}
+
 export async function testar(wasm, versao, arquivo, visual, mostrar, textos, painel) {
   const url = new URLSearchParams(location.search);
   const zumbis = Number(url.get("bench")) >>> 0;
@@ -28,7 +37,7 @@ export async function testar(wasm, versao, arquivo, visual, mostrar, textos, pai
   const entradas = new Uint8Array(await resposta.arrayBuffer());
   const total = AQUECIMENTO + MEDIDOS;
   if (!resposta.ok || entradas.length < total) throw new Error("entradas.bin inválido");
-  const tamanho = (await (await fetch(arquivo)).arrayBuffer()).byteLength;
+  const tamanho = await tamanhoDoPrograma(arquivo);
 
   const atualizar = new Float64Array(MEDIDOS), desenhar = new Float64Array(MEDIDOS);
   wasm.iniciar(semente, 1, zumbis);
@@ -66,7 +75,7 @@ export async function testar(wasm, versao, arquivo, visual, mostrar, textos, pai
     desenhar_ms: resumir(desenhar),
     hash: (wasm.hash_estado() >>> 0).toString(16).padStart(8, "0"),
     pontuacao: wasm.pontuacao() >>> 0,
-    wasm_bytes: tamanho,
+    programa_bytes: tamanho,
     resolucao_relogio_ms: resolucaoRelogio(),
     navegador: navigator.userAgent,
   };
