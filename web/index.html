@@ -50,6 +50,7 @@ const ARQUIVOS = {
   rust: "jogo.wasm",
   blood: "jogo-blood.wasm",
   javascript: "javascript/api.js",
+  c: "jogo-c.wasm",
 };
 const pedida = new URLSearchParams(location.search).get("versao");
 const versao = Object.hasOwn(ARQUIVOS, pedida) ? pedida : "rust";
