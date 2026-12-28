@@ -8,6 +8,7 @@ de referência para ports em Blood, Go e Zig.
 - [SPEC.md](SPEC.md): regras completas, para portar sem ler o código Rust.
 - [VISUAL.md](VISUAL.md): o visual sombrio e o formato do arquivo de arte.
 - [API.md](API.md): funções exportadas pelo WASM.
+- [COMPARACAO.md](COMPARACAO.md): desempenho das quatro versões, medidas juntas.
 - [blood/README.md](blood/README.md): versão em Blood. Para jogar, abra
   `http://localhost:8080/?versao=blood`.
 - [javascript/README.md](javascript/README.md): versão em JavaScript puro, sem WASM. Para
