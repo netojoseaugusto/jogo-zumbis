@@ -4,11 +4,11 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Zumbis em quatro linguagens</title>
-<meta name="description" content="Jogue o mesmo jogo de zumbis em C, Rust, Blood e JavaScript e veja qual linguagem é mais rápida.">
+<meta name="description" content="Jogue o mesmo jogo de zumbis em C, Rust, Blood e JavaScript e veja quanto tempo cada versão leva.">
 <meta property="og:type" content="website">
 <meta property="og:locale" content="pt_BR">
 <meta property="og:title" content="O mesmo jogo de zumbis em quatro linguagens">
-<meta property="og:description" content="Jogue em C, Rust, Blood e JavaScript e veja qual é mais rápida.">
+<meta property="og:description" content="Jogue em C, Rust, Blood e JavaScript e veja quanto tempo cada versão leva.">
 <meta property="og:url" content="__ENDERECO__/">
 <meta property="og:image" content="__ENDERECO__/previa.jpg">
 <meta name="twitter:card" content="summary_large_image">
@@ -90,7 +90,7 @@ footer{padding-block:28px;font-size:15px;color:var(--cinza)}footer p{max-width:9
 <header>
   <div class="txt">
     <h1>O mesmo jogo de zumbis em quatro linguagens</h1>
-    <p>O jogo foi escrito em C, Rust, Blood e JavaScript, com regras idênticas, para medir quanto a linguagem pesa. C foi a mais rápida. Rust e Blood ficaram perto. JavaScript levou de 1,5 a 1,8 vez o tempo de Rust.</p>
+    <p>O jogo foi escrito em C, Rust, Blood e JavaScript, com regras idênticas, para comparar o tempo de cada versão no navegador. C foi a mais rápida na simulação, com Rust e Blood perto. No quadro inteiro, com 1.000 zumbis, C e Rust empataram. JavaScript levou de 1,5 a 1,8 vez o tempo de Rust.</p>
     <p>As quatro gravações parecem iguais porque são. Cada uma saiu do programa daquela linguagem, e os 600 quadros de cada cena bateram pixel por pixel.</p>
     <a class="cta" href="#jogar">Jogar agora</a>
   </div>
@@ -120,7 +120,7 @@ footer{padding-block:28px;font-size:15px;color:var(--cinza)}footer p{max-width:9
     <p>O jogo avança em passos fixos de 1/60 de segundo. As gravações guardam um quadro a cada dois passos e tocam todas no mesmo ritmo, mesmo quando a linguagem demorou mais para calcular. Para ver quem é mais rápido, use o gráfico mais abaixo.</p>
   </div>
   <div>
-    <h2>Resultado igual é o que torna a comparação justa</h2>
+    <h2>Resultado igual garante o mesmo jogo</h2>
     <p>Se uma versão desenhasse menos sangue ou esquecesse uma colisão, pareceria mais rápida sem ser. Por isso, todas recebem a mesma semente e os mesmos comandos, e precisam chegar ao mesmo hash, uma espécie de impressão digital da partida.</p>
   </div>
 </section>
@@ -148,7 +148,7 @@ footer{padding-block:28px;font-size:15px;color:var(--cinza)}footer p{max-width:9
   <div class="barras" id="barras" style="margin-top:22px"></div>
   <p id="dica">Passe o mouse ou toque em uma barra para ver as duas partes.</p>
   <p class="cinza">Milissegundos por quadro, menor é melhor. Visual sombrio, sem SIMD. Cada barra soma a mediana da simulação e a do desenho, o que dá uma boa aproximação do quadro inteiro. Os quadros mais pesados demoram mais que isso.</p>
-  <p style="margin-top:22px"><strong>Meça no seu aparelho.</strong> O teste usa 1.000 zumbis e leva cerca de meio minuto em um computador comum. Deixe a aba visível até o fim: <span id="medir"></span></p>
+  <p style="margin-top:22px"><strong>Meça no seu aparelho.</strong> O teste usa 1.000 zumbis e leva cerca de meio minuto em um computador comum. Deixe a aba visível até o fim e compare só o tempo de desenho (<code>desenhar_ms</code>), porque aqui o relógio do navegador é impreciso para a simulação: <span id="medir"></span></p>
   <details><summary>Ver todos os números, com e sem SIMD</summary>
     <div class="scroll" tabindex="0"><table id="tab"></table></div>
   </details>
@@ -174,7 +174,7 @@ footer{padding-block:28px;font-size:15px;color:var(--cinza)}footer p{max-width:9
   <div class="ling"><div>
     <h3>Rust</h3>
     <p>Chegou à versão 1.0 em 2015. Busca a velocidade de C sem os erros de memória dela: cada dado tem um dono, e o compilador recusa o programa se alguém puder usar um dado que já não existe.</p>
-    <p>É a referência do projeto, então as outras são medidas em relação a ela. Rust confere os limites das listas enquanto roda. Em um teste, tirar parte dessa conferência rendeu só cerca de 2%.</p>
+    <p>É a referência do projeto, então as outras são medidas em relação a ela. Rust confere os limites das listas enquanto roda. Isso custa parte da distância para C.</p>
     <div class="n"><div><b>1</b><span>referência nas duas tarefas</span></div><div><b>46 KB</b><span>de programa</span></div></div>
   </div><pre tabindex="0"><code>pub fn proximo(&amp;mut self) -> u32 {
     let antigo = self.estado;
@@ -199,7 +199,7 @@ footer{padding-block:28px;font-size:15px;color:var(--cinza)}footer p{max-width:9
   <div class="ling"><div>
     <h3>JavaScript</h3>
     <p>Nasceu em 1995 e é a linguagem que todo navegador já entende. Não precisa ser compilada antes: o navegador traduz e otimiza o código enquanto ele roda, e um coletor de lixo cuida da memória.</p>
-    <p>É a única das quatro que não vira WebAssembly. Seus números têm 64 bits, então cada conta precisa ser arredondada para 32 para dar o mesmo resultado. Também falta um inteiro rápido de 64 bits, e por isso o trecho do sorteio ficou mais longo.</p>
+    <p>É a única das quatro que não vira WebAssembly. Seus números têm 64 bits, então cada conta precisa ser arredondada para 32 para dar o mesmo resultado. Sem isso, a simulação ficou mais de 10% mais rápida, mas a partida deixou de ser idêntica. Também falta um inteiro rápido de 64 bits, e por isso o trecho do sorteio ficou mais longo.</p>
     <div class="n"><div><b>1,53 a 1,67</b><span>do tempo de Rust na simulação</span></div><div><b>1,61 a 1,77</b><span>no desenho</span></div></div>
   </div><pre tabindex="0"><code>proximo() {
   const alto = this.alto, baixo = this.baixo;
@@ -221,13 +221,13 @@ footer{padding-block:28px;font-size:15px;color:var(--cinza)}footer p{max-width:9
   <h2>Os termos, em palavras simples</h2>
   <dl>
     <div><dt>WebAssembly</dt><dd>Um formato de programa que o navegador executa quase na velocidade do computador. C, Rust e Blood são convertidas para ele. A sigla é WASM.</dd></div>
-    <div><dt>SIMD</dt><dd>Uma instrução que faz a mesma conta em vários números de uma vez, como carimbar quatro folhas juntas. Ajuda mais no desenho: com 1.000 zumbis, ele ficou 13% mais rápido em C, 12% em Rust e 18% em Blood. Como JavaScript não tem SIMD, o gráfico compara todas sem ele.</dd></div>
+    <div><dt>SIMD</dt><dd>Uma instrução que faz a mesma conta em vários números de uma vez, como carimbar quatro folhas juntas. Ajuda mais no desenho: ele ficou de 12% a 18% mais rápido com 1.000 zumbis, e só de 2% a 6% com 50.000. Como JavaScript não tem SIMD, o gráfico compara todas sem ele.</dd></div>
     <div><dt>Milissegundo e quadro</dt><dd>Um quadro é uma imagem do jogo. A 60 por segundo, sobra 1/60 de segundo para cada um, ou 16,7 milésimos.</dd></div>
     <div><dt>Mediana</dt><dd>O valor do meio depois de ordenar os 3.600 tempos medidos. Uma travada isolada quase não a altera.</dd></div>
     <div><dt>Semente</dt><dd>O número que dá início aos sorteios. Com a mesma semente, os zumbis nascem sempre nos mesmos lugares.</dd></div>
     <div><dt>Hash</dt><dd>Um código curto calculado a partir de todo o estado do jogo. Se um único zumbi estiver fora do lugar, o código muda.</dd></div>
     <div><dt>Coletor de lixo</dt><dd>Um ajudante que procura e libera a memória que o programa não usa mais. É cômodo, mas pode causar pequenas pausas.</dd></div>
-    <div><dt>Estouro de inteiros</dt><dd>O que acontece quando uma conta passa do maior número que cabe no espaço reservado. Blood confere isso a cada conta e interrompe o programa. C e Rust otimizado não conferem.</dd></div>
+    <div><dt>Estouro de inteiros</dt><dd>O que acontece quando uma conta passa do maior número que cabe no espaço reservado. Blood confere as contas comuns e interrompe o programa se uma estourar. C e Rust otimizado não conferem.</dd></div>
   </dl>
 </section>
 
@@ -243,15 +243,15 @@ footer{padding-block:28px;font-size:15px;color:var(--cinza)}footer p{max-width:9
   <div>
     <h2>O que não dá</h2>
     <ul>
-      <li>Os números valem para uma máquina virtual na nuvem, com Chrome 159. Em um notebook, a ordem se repetiu com 1.000 zumbis. Com 10.000 e 50.000, os tempos oscilaram demais para valer.</li>
-      <li>Entre as duas rodadas, a mediana mudou até 5% na maior parte dos casos e 14% no pior, sempre no desenho. Ignore diferenças pequenas.</li>
-      <li>Não se sabe por que C ganhou de Rust. Os compiladores usam versões diferentes da mesma base (LLVM 18 e 23), e isso pode influir.</li>
+      <li>Os números valem para uma máquina virtual na nuvem, com Chrome 159. O mesmo código fora do navegador pode dar outra ordem.</li>
+      <li>Foram só duas rodadas. Entre elas, a mediana mudou até 5% na maior parte dos casos e 14% no pior, sempre no desenho. Ignore diferenças pequenas.</li>
+      <li>A vantagem de C não é só da linguagem. A forma de um laço e a conferência de limites explicam cerca de 80% dela. Só com o laço mudado, Rust ficou cerca de 7% mais rápida.</li>
       <li>Este é um só jogo. Outro tipo de programa pode dar outra ordem.</li>
     </ul>
   </div>
 </section>
 
-<footer><p>Medições de 28 de dezembro de 2026, com Rust 1.100.1, Clang 18.1.3 e Blood 0.0.25. Os comandos das partidas foram gerados por script, não por uma pessoa jogando. Na cena de 10.000 zumbis, o jogador é invencível e os mortos são repostos. Tamanhos do programa em milhares de bytes, sem SIMD. As gravações de Blood usam a compilação padrão, com SIMD, que gera a mesma imagem.</p></footer>
+<footer><p>Medições de 28 de dezembro de 2026, com Rust 1.100.1, Clang 18.1.3 e Blood 0.0.25. Os comandos das partidas foram gerados por script, não por uma pessoa jogando. Na cena de 10.000 zumbis, o jogador é invencível e os mortos são repostos. Tamanhos do programa em milhares de bytes, sem SIMD. As gravações de Blood foram feitas com SIMD, e o jogo desta página roda sem. A imagem é a mesma. O código das quatro versões foi escrito por uma IA (Claude); um especialista em cada linguagem poderia chegar a outros tempos.</p></footer>
 
 <script>
 {
@@ -310,8 +310,8 @@ const D={
   1000:{c:[.245,5.97,.242,5.19],rust:[.265,5.90,.265,5.21],blood:[.275,6.67,.275,5.46],javascript:[.443,10.43]},
   10000:{c:[2.33,10.87,2.32,10.26],rust:[2.70,11.81,2.58,10.27],blood:[2.73,12.59,2.74,11.71],javascript:[4.12,19.01]},
   50000:{c:[12.87,18.79,13.10,18.50],rust:[14.41,19.70,14.46,18.59],blood:[14.87,21.40,14.81,20.60],javascript:[22.30,34.59]}};
-const A={1000:'Com 1.000 zumbis, todas cabem no limite, e quase todo o tempo vai para o desenho.',
-  10000:'Com 10.000 zumbis, só JavaScript passa do limite de um quadro.',
+const A={1000:'Com 1.000 zumbis, o quadro típico cabe no limite em todas, e quase todo o tempo vai para o desenho.',
+  10000:'Com 10.000 zumbis, o quadro típico só passa do limite em JavaScript. Em um teste à parte, C, Rust e Blood passaram dele em 30% a 41% dos quadros, e JavaScript em cerca de 75%.',
   50000:'Com 50.000 zumbis, nenhuma linguagem mantém 60 quadros por segundo nesta máquina.'};
 function barras(q){
   const max=Math.max(17.8,...L.map(([id])=>D[q][id][0]+D[q][id][1]));

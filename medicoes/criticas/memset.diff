@@ -1,0 +1,12 @@
+diff -ru antigo/c/src/grade.c novo/c/src/grade.c
+--- antigo/c/src/grade.c	2026-12-28 13:10:43.106106869 +0000
++++ novo/c/src/grade.c	2026-12-28 13:54:30.953706314 +0000
+@@ -3,7 +3,7 @@
+ // Ordenação por contagem: conta, acumula e distribui.
+ void grade_montar(Grade *g, const Zumbi *zumbis, uint32_t quantidade) {
+     const uint32_t posicoes = LADO_GRADE * LADO_GRADE + 1;
+-    for (uint32_t c = 0; c < posicoes; c++) g->inicio[c] = 0;
++    __builtin_memset(g->inicio, 0, sizeof g->inicio);
+     for (uint32_t i = 0; i < quantidade; i++) {
+         g->inicio[indice_celula(celula(zumbis[i].x), celula(zumbis[i].y))]++;
+     }

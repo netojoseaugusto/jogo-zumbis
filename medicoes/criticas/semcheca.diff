@@ -1,0 +1,38 @@
+diff -ru '--exclude=target' '--exclude=Cargo.lock' novo/rust/src/grade.rs novo/rust/src/grade.rs
+--- novo/rust/src/grade.rs	2026-12-28 13:54:29.642457770 +0000
++++ novo/rust/src/grade.rs	2026-12-28 13:54:30.194102488 +0000
+@@ -55,7 +55,7 @@
+     /// Índices dos zumbis guardados na célula.
+     pub fn itens_da_celula(&self, cx: i32, cy: i32) -> &[u32] {
+         let c = indice(cx, cy);
+-        &self.itens[self.inicio[c] as usize..self.inicio[c + 1] as usize]
++        unsafe { self.itens.get_unchecked(*self.inicio.get_unchecked(c) as usize..*self.inicio.get_unchecked(c + 1) as usize) }
+     }
+ 
+     /// Zumbi vivo mais próximo com distância menor que `raio`.
+diff -ru '--exclude=target' '--exclude=Cargo.lock' novo/rust/src/simulacao.rs novo/rust/src/simulacao.rs
+--- novo/rust/src/simulacao.rs	2026-12-28 13:54:29.642552584 +0000
++++ novo/rust/src/simulacao.rs	2026-12-28 13:54:30.194028792 +0000
+@@ -340,15 +340,18 @@
+     let (cx, cy) = (celula(x), celula(y));
+     let (mut ex, mut ey) = (0.0f32, 0.0f32);
+     let mut bloqueado = false;
+-    for gy in cy - 1..=cy + 1 {
+-        for gx in cx - 1..=cx + 1 {
++    for oy in -1..=1 {
++        let gy = cy + oy;
++        for ox in -1..=1 {
++            let gx = cx + ox;
+             for &j in grade.itens_da_celula(gx, gy) {
+                 let j = j as usize;
+                 if j == i {
+                     continue;
+                 }
+-                let dx = x - zumbis[j].x;
+-                let dy = y - zumbis[j].y;
++                let v = unsafe { zumbis.get_unchecked(j) };
++                let dx = x - v.x;
++                let dy = y - v.y;
+                 let d2 = dx * dx + dy * dy;
+                 if d2 >= DIAMETRO_ZUMBI * DIAMETRO_ZUMBI {
+                     continue;
