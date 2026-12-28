@@ -115,3 +115,7 @@ Toda a arte é própria e gerada por código. Para mudá-la, edite `gerar_arte.r
 `cargo run --release --example gerar_arte` (cerca de 2 minutos em 4 núcleos). Isso
 muda os hashes de `vetores/vetores_visual.txt`; regrave-os com
 `node ferramentas/conferir.mjs --gerar`.
+
+## Licença
+
+[MIT](LICENSE).
