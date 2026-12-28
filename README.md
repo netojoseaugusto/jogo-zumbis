@@ -8,10 +8,13 @@ de referência para ports em Blood, Go e Zig.
 - [SPEC.md](SPEC.md): regras completas, para portar sem ler o código Rust.
 - [VISUAL.md](VISUAL.md): o visual sombrio e o formato do arquivo de arte.
 - [API.md](API.md): funções exportadas pelo WASM.
+- [COMPARACAO.md](COMPARACAO.md): desempenho das quatro versões, medidas juntas.
 - [blood/README.md](blood/README.md): versão em Blood. Para jogar, abra
   `http://localhost:8080/?versao=blood`.
 - [javascript/README.md](javascript/README.md): versão em JavaScript puro, sem WASM. Para
   jogar, abra `http://localhost:8080/?versao=javascript`.
+- [c/README.md](c/README.md): versão em C. Para jogar, abra
+  `http://localhost:8080/?versao=c`.
 
 ## Preparar
 
@@ -87,6 +90,7 @@ A raiz tem o que é comum a todas as linguagens. Cada versão fica em sua própr
 | `web/jogo.wasm` | Versão em Rust, já compilada |
 | `web/jogo-blood.wasm` | Versão em Blood, já compilada |
 | `web/javascript/` | Versão em JavaScript, copiada de `javascript/src/` |
+| `web/jogo-c.wasm` | Versão em C, já compilada |
 | `web/entradas.bin` | Entradas gravadas, um byte por passo |
 | `web/arte.bin` | Sprites, chão e paletas, já gerados |
 | `vetores/` | Hashes de referência |
@@ -101,6 +105,7 @@ A raiz tem o que é comum a todas as linguagens. Cada versão fica em sua própr
 | `rust/tests/` | Testes |
 | `blood/` | Versão em Blood |
 | `javascript/` | Versão em JavaScript |
+| `c/` | Versão em C |
 
 As entradas gravadas foram geradas por script (`ferramentas/gerar_entradas.py`),
 não por uma pessoa jogando.
