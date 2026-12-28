@@ -23,6 +23,9 @@ quadrados.
 | `animar()` | Opcional. Avança as animações do visual sombrio. Chame uma vez depois de cada `atualizar`, mesmo após o fim de jogo. |
 | `hash_estado() -> u32` | Hash do estado completo (seção 9 do SPEC.md). |
 
+A versão em JavaScript não é um WASM, mas `javascript/src/api.js` exporta as mesmas
+funções e um objeto `memory` equivalente.
+
 ## Entrada
 
 `entrada` é a soma dos bits das direções pressionadas:

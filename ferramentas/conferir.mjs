@@ -1,15 +1,19 @@
 // Confere um .wasm (deste projeto ou de um port) com as tabelas de vetores/, pela API.
-// Uso: node ferramentas/conferir.mjs [arquivo.wasm]
+// Também aceita um módulo .js que exporte a mesma API.
+// Uso: node ferramentas/conferir.mjs [arquivo.wasm | api.js]
 // Com --gerar, regrava as tabelas em vez de conferir.
 import { readFileSync, writeFileSync } from "node:fs";
+import { resolve } from "node:path";
+import { pathToFileURL } from "node:url";
 
 const raiz = new URL("..", import.meta.url);
 const argumentos = process.argv.slice(2);
 const gerar = argumentos.includes("--gerar");
 const arquivo = argumentos.find((a) => a !== "--gerar") ?? new URL("web/jogo.wasm", raiz);
 const entradas = readFileSync(new URL("web/entradas.bin", raiz));
-const { instance } = await WebAssembly.instantiate(readFileSync(arquivo));
-const wasm = instance.exports;
+const wasm = String(arquivo).endsWith(".js")
+  ? await import(pathToFileURL(resolve(arquivo)))
+  : (await WebAssembly.instantiate(readFileSync(arquivo))).instance.exports;
 
 const hex = (v) => (v >>> 0).toString(16).padStart(8, "0");
 
