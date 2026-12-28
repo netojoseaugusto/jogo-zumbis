@@ -45,9 +45,15 @@ const textos = document.getElementById("textos");
 const painel = document.getElementById("painel");
 const ctx = canvas.getContext("2d", { alpha: false });
 
-// A versão em Rust é a padrão; ?versao=blood abre a versão em Blood.
-const versao = new URLSearchParams(location.search).get("versao") === "blood" ? "blood" : "rust";
-const arquivo = versao === "blood" ? "jogo-blood.wasm" : "jogo.wasm";
+// A versão em Rust é a padrão; ?versao=c, por exemplo, abre a versão em C.
+const ARQUIVOS = {
+  rust: "jogo.wasm",
+  blood: "jogo-blood.wasm",
+  c: "jogo-c.wasm",
+};
+const pedida = new URLSearchParams(location.search).get("versao");
+const versao = Object.hasOwn(ARQUIVOS, pedida) ? pedida : "rust";
+const arquivo = ARQUIVOS[versao];
 const resposta = await fetch(arquivo);
 const { instance } = await WebAssembly.instantiate(await resposta.arrayBuffer());
 const wasm = instance.exports;
