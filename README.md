@@ -1,7 +1,9 @@
 # Zumbis
 
 Jogo 2D no estilo *survivors*, em Rust puro compilado para WebAssembly. É a versão
-de referência para ports em Blood, Go e Zig.
+de referência para as outras: Blood, JavaScript e C.
+
+**[Jogue no navegador](https://netojoseaugusto.github.io/jogo-zumbis/)**
 
 ![Captura do jogo](tela.png)
 
